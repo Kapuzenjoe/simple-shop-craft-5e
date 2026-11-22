@@ -19,6 +19,14 @@ const {
  */
 export class RecipeMaterial extends foundry.abstract.DataModel {
 
+  /**
+   * Icon used for currency materials.
+   * @type {string}
+   */
+  static CURRENCY_ICON = "icons/commodities/currency/coins-plain-stack-gold.webp";
+
+  /* -------------------------------------------- */
+
   /** @override */
   static defineSchema() {
     return {
@@ -29,6 +37,7 @@ export class RecipeMaterial extends foundry.abstract.DataModel {
         subtype: new StringField({ blank: true })
       }, { nullable: true, initial: null }),
       required: new BooleanField({ initial: false }),
+      currency: new BooleanField({ initial: false }),
       quantity: new NumberField({ initial: 1, integer: true, min: 1 }),
       value: new SchemaField({
         value: new NumberField({ initial: null, nullable: true, min: 0 }),
@@ -73,6 +82,7 @@ export class Recipe extends SettingCollectionMixin(foundry.abstract.DataModel, S
       targetQuantity: new NumberField({ initial: 1, integer: true, min: 1 }),
       materials: new ArrayField(new EmbeddedDataField(RecipeMaterial)),
       allowFreeformMaterials: new BooleanField({ initial: false }),
+      allowGold: new BooleanField({ initial: false }),
       ignoreCraftValue: new BooleanField({ initial: false }),
       unlockedFor: new SetField(new DocumentUUIDField({ type: "Actor" })),
       unlockMode: new StringField({ initial: "individual", choices: Object.keys(UNLOCK_MODES), required: true }),

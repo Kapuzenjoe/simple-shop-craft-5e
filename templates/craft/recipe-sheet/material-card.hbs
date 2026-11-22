@@ -1,0 +1,12 @@
+<li class="material-card card{{#if virtual}} virtual{{/if}}"{{#unless virtual}} data-index="{{ index }}" data-id="{{ index }}"{{/unless}}>
+    {{> "modules/simple-shop-craft-5e/templates/shared/material-name.hbs" this }}
+    {{#if showQuantity}}
+    {{> "modules/simple-shop-craft-5e/templates/shared/stepper.hbs" index=index label=quantityLabel }}
+    {{/if}}
+    {{#unless virtual}}
+    <button type="button" class="unbutton config-button" data-context-menu
+            aria-label="{{ localize 'DND5E.AdditionalControls' }}">
+        <i class="fa-solid fa-ellipsis-vertical" inert></i>
+    </button>
+    {{/unless}}
+</li>

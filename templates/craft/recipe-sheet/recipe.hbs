@@ -1,4 +1,4 @@
-<section class="tab active recipe-content">
+<section class="tab {{ tab.cssClass }}" data-tab="{{ tab.id }}" data-group="{{ tab.group }}">
 <fieldset>
     <legend>{{ localize "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.TargetItem" }}</legend>
     {{#if targetItem}}
@@ -22,6 +22,7 @@
             </div>
         </li>
     </ol>
+    {{> "dnd5e.fieldlist" identityFields}}
     {{> "dnd5e.fieldlist" targetQuantityField}}
     {{else}}
     {{#if (or recipe.targetItem.uuid recipe.targetItem.identifier recipe.targetItem.generated)}}
@@ -42,42 +43,6 @@
 {{/if}}
 
 {{#if targetItem}}
-<fieldset>
-    <legend>{{ localize "SIMPLE_SHOP_CRAFT_5E.Recipe" }}</legend>
-    {{> "dnd5e.fieldlist" identityFields}}
-</fieldset>
-
-<fieldset>
-    <legend>
-        {{ localize "DND5E.Materials" }}
-        <button type="button" class="unbutton control-button" data-action="addMaterial"
-                data-tooltip aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.RecipeEditor.AddMaterial' }}">
-            <i class="fas fa-plus" inert></i>
-        </button>
-        <button type="button" class="unbutton control-button" data-action="addMaterialCriteria"
-                data-tooltip aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.RecipeEditor.AddMaterialCriteria' }}">
-            <i class="fas fa-filter" inert></i>
-        </button>
-    </legend>
-    {{> "dnd5e.fieldlist" materialFields}}
-    <section class="currency">
-        {{> "modules/simple-shop-craft-5e/templates/shared/currency-inputs.hbs" rows=materialPriceRows}}
-    </section>
-    <p class="hint{{#unless requiredValueMet}} warning{{/unless}}">
-        {{#if recipe.ignoreCraftValue}}
-        {{ localize "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.CraftValueIgnored" }}
-        {{else}}
-        {{ localize "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.RequiredMaterialsValue" }}:
-        {{> "modules/simple-shop-craft-5e/templates/shared/currency-parts.hbs" parts=requiredValueParts}}
-        / {{> "modules/simple-shop-craft-5e/templates/shared/currency-parts.hbs" parts=thresholdParts}}
-        {{/if}}
-    </p>
-    {{> "modules/simple-shop-craft-5e/templates/shared/item-table.hbs" materialsTable}}
-    <div class="drop-area" data-drop-area>
-        <p class="hint">{{{ localize "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.DropMaterialHint" }}}</p>
-    </div>
-</fieldset>
-
 <fieldset>
     <legend>{{ localize "SIMPLE_SHOP_CRAFT_5E.Tool" }}</legend>
     {{> "dnd5e.fieldlist" toolFields}}

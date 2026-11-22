@@ -8,8 +8,8 @@ import { getTidySection, isTidyActive } from "../../integrations/tidy5e.mjs";
 import {
   applyItemSort, applyListControls, applyLoadingTooltip, applyRichTooltip, breakdownCopper, buildItemTableSections,
   confirmDeleteShop, festivalOptions, finalizeGroups, identifierWarning, itemRef,
-  openItemSheet, resolveBundleSize, resolveBundleSizes, resolveItemPrice, resolveUnitPrice, selectableActors,
-  spotlightShop, toCopper
+  openItemSheet, resolveBundleSize, resolveBundleSizes, resolveEntries, resolveItemPrice, resolveUnitPrice,
+  selectableActors, spotlightShop, toCopper
 } from "../../utils.mjs";
 import TransactionLog from "../transaction-log.mjs";
 import AddEntryDialog from "./add-entry-dialog.mjs";
@@ -879,10 +879,7 @@ export default class ShopSheet extends Application5e {
   static async #addItems() {
     new AddEntryDialog({
       window: { title: "SIMPLE_SHOP_CRAFT_5E.ShopEditor.AddItems" }, isService: false,
-      methods: [
-        { value: "compendium", icon: "fa-solid fa-book-atlas", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.FromCompendium") },
-        { value: "uuid", icon: "fa-solid fa-link", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.ByUuid") }
-      ],
+      methods: AddEntryDialog.defaultMethods,
       onSubmit: (method, uuid) => this.#handleAddEntryMethod(method, uuid, false)
     }).render({ force: true });
   }
@@ -897,8 +894,7 @@ export default class ShopSheet extends Application5e {
     new AddEntryDialog({
       window: { title: "SIMPLE_SHOP_CRAFT_5E.ShopEditor.AddService" }, isService: true,
       methods: [
-        { value: "compendium", icon: "fa-solid fa-book-atlas", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.FromCompendium") },
-        { value: "uuid", icon: "fa-solid fa-link", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.ByUuid") },
+        ...AddEntryDialog.defaultMethods,
         { value: "lodging", icon: "fa-solid fa-bed", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.AddLodging") },
         { value: "hireling", icon: "fa-solid fa-user-plus", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.AddHireling") }
       ],
@@ -949,16 +945,10 @@ export default class ShopSheet extends Application5e {
    * @returns {Promise<void>}
    */
   async #addItemEntries(uuids, { isService }) {
-    const items = await Promise.all(uuids.map(uuid => fromUuid(uuid)));
+    const resolved = await resolveEntries(uuids.map(uuid => ({ uuid })), { inventoryOnly: true });
     const entries = [];
     const templates = [];
-    for ( const [index, item] of items.entries() ) {
-      if ( !CONFIG.Item.dataModels[item?.type]?.inventorySection ) {
-        ui.notifications.warn("WARNING.ObjectDoesNotExist", {
-          format: { name: _loc("DOCUMENT.Item"), identifier: uuids[index] }
-        });
-        continue;
-      }
+    for ( const { item } of resolved ) {
       if ( SpellScrollBlueprint.isSpellScrollItem(item) ) {
         templates.push({ kind: "spellScroll", item });
       } else if ( EnchantedItemBlueprint.isEnchantItem(item) ) {

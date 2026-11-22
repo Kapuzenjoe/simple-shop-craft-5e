@@ -145,6 +145,26 @@
     color: var(--dnd5e-chat-status-failure);
   }
 
+  :is(.form-group > label > p.hint, .material-section > legend > i) {
+    cursor: help;
+    margin: 0 0 0 3px;
+
+    &:hover { text-shadow: 0 0 6px var(--color-shadow-primary); }
+  }
+
+  .form-group > label > p.hint {
+    display: inline-block;
+
+    &:empty { min-height: unset; }
+
+    &::before {
+      content: "\f059";
+      font-family: var(--font-awesome);
+      font-weight: normal;
+      color: var(--hint-icon-color);
+    }
+  }
+
   &.haggle-tray .percent-options {
     margin-inline-start: auto;
   }
@@ -287,6 +307,97 @@
     margin-inline: 0;
   }
 
+  .craft-header {
+    align-items: center;
+    display: flex;
+    gap: 12px;
+
+    .gold-icon { --gold-icon-size: 48px; }
+
+    .craft-requires {
+      flex: 1;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .requirement-group {
+      align-items: center;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .requirement-icon {
+      align-items: center;
+      display: inline-flex;
+      gap: 3px;
+
+      .separator { font-size: var(--font-size-11); }
+    }
+
+    .workshop {
+      align-items: center;
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .craft-meta {
+      align-items: center;
+      display: flex;
+      gap: 12px;
+    }
+
+    .craft-count {
+      align-items: center;
+      display: inline-flex;
+      gap: 4px;
+
+      input { inline-size: 56px; }
+    }
+  }
+
+  &.craft-start-dialog {
+    fieldset { min-inline-size: 0; }
+
+    .material-cards {
+      gap: 6px;
+    }
+
+    .material-card { flex-wrap: wrap; }
+
+    .stacks {
+      border-top: 1px solid var(--color-fieldset-border);
+      flex: 1 0 100%;
+      padding-block-start: 4px;
+
+      ol {
+        gap: 2px;
+      }
+
+      .show-all {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-11);
+        padding-block: 4px;
+      }
+
+      .collapsible-content > .wrapper {
+        gap: 0;
+        padding: 0;
+      }
+
+      .collapsible.collapsed .show-less,
+      .collapsible:not(.collapsed) .show-more { display: none; }
+    }
+
+    .stack {
+      --gold-icon-size: 22px;
+      align-items: center;
+      display: flex;
+      gap: 8px;
+      padding-inline-start: 8px;
+    }
+  }
+
   .drop-area {
     border: var(--dnd5e-border-dashed, 1px dashed #999);
     border-radius: 4px;
@@ -297,10 +408,73 @@
     padding: 6px;
     place-content: center;
     text-align: center;
+  }
 
-    &.is-dragover {
-      border-color: var(--dnd5e-color-gold);
-      box-shadow: 0 0 6px var(--dnd5e-color-gold);
+  :is(.drop-area, .material-section).is-dragover {
+    border-color: var(--dnd5e-color-gold);
+    box-shadow: 0 0 6px var(--dnd5e-color-gold);
+  }
+
+  .material-section > legend > i { color: var(--hint-icon-color); }
+
+  .material-card {
+    --gold-icon-size: 28px;
+    --icon-fill: var(--color-text-secondary);
+    align-items: center;
+    display: flex;
+    gap: 8px;
+    overflow: hidden;
+    padding: 8px;
+
+    .material-name {
+      align-items: center;
+      display: flex;
+      flex: 1;
+      gap: 8px;
+      min-width: 0;
+
+      .name { min-width: 0; }
+
+      .title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .quantity {
+      align-items: center;
+      display: flex;
+      gap: 6px;
+
+      .adjustment-button { cursor: var(--cursor-pointer); }
+    }
+
+    &.virtual {
+      border-style: dashed;
+      box-shadow: none;
+    }
+
+    &.empty {
+      background: none;
+      border-style: dashed;
+      box-shadow: none;
+      min-height: 44px;
+      opacity: .5;
+      transition: opacity 250ms ease;
+
+      &:hover, &:focus-within { opacity: 1; }
+
+      button {
+        align-items: center;
+        block-size: 100%;
+        color: var(--dnd5e-color-gold);
+        cursor: var(--cursor-pointer);
+        display: flex;
+        gap: 6px;
+        inline-size: 100%;
+        justify-content: center;
+      }
     }
   }
 

@@ -2,7 +2,7 @@ import { ANY_VALUE } from "../../config.mjs";
 import GeneratorProfile from "../../data/generator-profile.mjs";
 import { ShopItemEntry } from "../../data/shop-data.mjs";
 import {
-  breakdownCopper, itemRarity, parseTypeFilter, resolveItemPrice, toCopper, typeFilterFields
+  applyHintIcons, breakdownCopper, itemRarity, parseTypeFilter, resolveItemPrice, toCopper, typeFilterFields
 } from "../../utils.mjs";
 
 const { Dialog5e } = game.dnd5e.applications.api;
@@ -162,6 +162,14 @@ export default class GenerateItemDialog extends Dialog5e {
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
     this._debouncedRefreshPool();
+  }
+
+  /* -------------------------------------------- */
+
+  /** @inheritDoc */
+  async _onRender(context, options) {
+    await super._onRender(context, options);
+    applyHintIcons(this.element);
   }
 
   /* -------------------------------------------- */

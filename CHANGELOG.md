@@ -7,6 +7,19 @@
 - Changed choosing the acting character for crafting from the Start Craft dialog to the Craft tab.
 - Changed the minimum supported dnd5e version from 5.3 to 6.1.
 - Changed the crafting cost of nonmagical items to follow dnd5e, which rounds the gold cost down.
+- Changed the hints below the fields of the recipe editor, the shop configuration and the item generator to be shown as a help icon next to the label.
+- Fixed spells and other non-inventory items being accepted as recipe materials when dropped onto a recipe.
+- Reworked the Start Craft dialog and the recipe editor:
+  - Added the recipe option "Allow Gold for Required", which lets players pay for missing required materials with gold.
+  - Added currency as a material of a recipe, either required or as a supplement.
+  - Changed the materials of a recipe to be split into required materials and supplements, shown as cards.
+  - Changed the recipe editor to be split into the tabs Recipe and Materials.
+  - Changed the recipe editor to show the material value in its own section.
+  - Changed the missing material value of a recipe to be shown as a gold card in the supplements when nothing else can cover it.
+  - Changed the Start Craft dialog to list the required materials and the supplements as cards in separate sections.
+  - Changed the Start Craft dialog to show the requirements as chips below the item, together with the crafting time, and the crafting character as the subtitle of the window.
+  - Changed the material value in the Start Craft dialog to be shown as a bar.
+  - Changed filling the missing material value with gold in the Start Craft dialog from a checkbox to a gold row in the supplements.
 
 ## 1.2.1
 

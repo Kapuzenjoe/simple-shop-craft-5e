@@ -438,9 +438,11 @@ export async function preloadHandlebarsTemplates() {
     "modules/simple-shop-craft-5e/templates/shared/currency-inputs.hbs",
     "modules/simple-shop-craft-5e/templates/shared/fieldlist.hbs",
     "modules/simple-shop-craft-5e/templates/shared/item-table.hbs",
+    "modules/simple-shop-craft-5e/templates/shared/material-name.hbs",
     "modules/simple-shop-craft-5e/templates/shared/rich-tooltip.hbs",
-    "modules/simple-shop-craft-5e/templates/shared/material-row.hbs",
+    "modules/simple-shop-craft-5e/templates/shared/stepper.hbs",
     "modules/simple-shop-craft-5e/templates/shared/type-filter.hbs",
+    "modules/simple-shop-craft-5e/templates/craft/recipe-sheet/material-card.hbs",
     "modules/simple-shop-craft-5e/templates/shop-manager/recipe-row.hbs",
     "modules/simple-shop-craft-5e/templates/shop-manager/shop-row.hbs",
     "modules/simple-shop-craft-5e/templates/shops/shop-sheet/buy-row.hbs",
@@ -739,9 +741,21 @@ export async function bulkFromUuid(uuids) {
  * `identifier` lookup. The passed entries of the latter are given the `uuid` of their item, without changing their
  * source data.
  * @param {{ identifier?: string, uuid?: string }[]} entries
+ * @param {object} [options]
+ * @param {boolean} [options.inventoryOnly=false]  Leave out, and warn about, entries whose item cannot be part of
+ *   an inventory.
  * @returns {Promise<{ entry: object, item: object|null }[]>}
  */
-export async function resolveEntries(entries) {
+export async function resolveEntries(entries, { inventoryOnly=false }={}) {
+  if ( inventoryOnly ) {
+    return (await resolveEntries(entries)).filter(({ entry, item }) => {
+      if ( CONFIG.Item.dataModels[item?.type]?.inventorySection ) return true;
+      ui.notifications.warn("WARNING.ObjectDoesNotExist", {
+        format: { name: _loc("DOCUMENT.Item"), identifier: entry.uuid || entry.identifier }
+      });
+      return false;
+    });
+  }
   const resolved = await fetchEntries(entries);
   const missing = resolved.filter(({ entry, item }) => !item && entry.identifier).map(({ entry }) => entry);
   if ( !missing.length ) return resolved;
@@ -842,6 +856,19 @@ export function resolveUnitPrice(item, { fallback=true, bundleSize=resolveBundle
   if ( value ) return { value: value / bundleSize, denomination };
   const price = fallback ? resolveItemPrice(item) : null;
   return price?.value ? price : null;
+}
+
+/* -------------------------------------------- */
+
+/**
+ * Resolve the value credited per unit of a recipe material: its own value, otherwise the price of its item.
+ * @param {object} entry
+ * @param {Item5e|object|null} item  The item the entry resolves to.
+ * @returns {{ value: number, denomination: string }|null}
+ */
+export function resolveMaterialPrice(entry, item) {
+  if ( entry.value?.value != null ) return entry.value;
+  return (!entry.criteria?.type && item) ? resolveUnitPrice(item) : null;
 }
 
 /* -------------------------------------------- */
@@ -1098,6 +1125,24 @@ export function applyLoadingTooltip(el) {
   el.dataset.tooltipHtml = game.dnd5e.utils.loadingTooltip({ uuid });
   el.dataset.tooltipClass = "dnd5e2 dnd5e-tooltip item-tooltip document-tooltip";
   el.dataset.tooltipDirection ??= "LEFT";
+}
+
+/* -------------------------------------------- */
+
+/**
+ * Turn the hints of the form groups within an element into help icons on the label of their group.
+ * @see dnd5e — BaseApplication5e#_onRender()
+ * @param {HTMLElement} element
+ */
+export function applyHintIcons(element) {
+  element.querySelectorAll(".form-group > p.hint:not(.warning, .error)").forEach(hint => {
+    const label = hint.parentElement.querySelector(":scope > label");
+    if ( !label ) return;
+    hint.ariaLabel = hint.innerText;
+    hint.dataset.tooltip = hint.innerHTML;
+    hint.innerHTML = "";
+    label.insertAdjacentElement("beforeend", hint);
+  });
 }
 
 /* -------------------------------------------- */

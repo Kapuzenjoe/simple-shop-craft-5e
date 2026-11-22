@@ -1,0 +1,55 @@
+<li class="material-card card{{#if this.virtual}} virtual{{/if}}">
+    {{> "modules/simple-shop-craft-5e/templates/shared/material-name.hbs" this }}
+    {{#if this.stepper}}
+    {{> "modules/simple-shop-craft-5e/templates/shared/stepper.hbs"
+        index=this.index itemId=this.stepper.id max=this.stepper.max label=this.quantityLabel }}
+    {{else if this.quantityLabel}}
+    <div class="quantity"><span class="value">{{ this.quantityLabel }}</span></div>
+    {{/if}}
+    {{#if this.payField}}
+    <dnd5e-checkbox class="item-control" name="{{ this.payField.name }}" {{ checked this.payField.checked }}
+                    aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.CraftStart.Pay' }}"></dnd5e-checkbox>
+    {{/if}}
+    {{#if this.removable}}
+    <button type="button" class="unbutton config-button" data-action="removeMaterial" data-item-id="{{ this.itemId }}"
+            data-tooltip aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.RemoveMaterial' }}">
+        <i class="fa-solid fa-xmark" inert></i>
+    </button>
+    {{/if}}
+    {{#if this.stacks.length}}
+    <div class="stacks" data-expand-id="stacks-{{ this.index }}">
+        <div class="collapsible collapsed">
+            <ol class="flexcol unlist">
+                {{#each this.stacks}}
+                {{> ".stack" this cardIndex=../index}}
+                {{/each}}
+            </ol>
+            {{#if this.moreStacks.length}}
+            <div class="collapsible-content">
+                <div class="wrapper">
+                    <ol class="flexcol unlist">
+                        {{#each this.moreStacks}}
+                        {{> ".stack" this cardIndex=../index}}
+                        {{/each}}
+                    </ol>
+                </div>
+            </div>
+            <button type="button" class="unbutton show-all" data-action="toggleCollapsed">
+                <span class="show-more">{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.ShowMoreStacks" count=this.moreStacks.length }}</span>
+                <span class="show-less">{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.ShowFewerStacks" }}</span>
+                <i class="fa-solid fa-caret-down" inert></i>
+            </button>
+            {{/if}}
+        </div>
+    </div>
+    {{/if}}
+</li>
+
+{{#*inline ".stack"}}
+<li class="stack">
+    {{> "modules/simple-shop-craft-5e/templates/shared/material-name.hbs" this
+        subtitle=(localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.Owned" count=this.available) }}
+    {{> "modules/simple-shop-craft-5e/templates/shared/stepper.hbs"
+        index=cardIndex itemId=this.id max=this.max label=this.selected }}
+</li>
+{{/inline}}

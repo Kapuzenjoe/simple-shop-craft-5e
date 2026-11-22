@@ -292,9 +292,11 @@ name of a target item or material opens it.
 - **Target item.** The item a recipe makes and how many per craft. Cost and duration follow the item's
   crafting value, or the GM sets a custom duration. A recipe can also skip the crafting value and rely on its
   materials alone.
-- **Materials.** Each material is a fixed item or a rule, such as any gemstone worth 50 GP. The materials
-  only need to reach the recipe's total value, unless the GM marks one as Required. With Freeform Materials,
-  players may offer any item of enough value.
+- **Materials.** Each material is a fixed item, a rule such as any gemstone worth 50 GP, or an amount of
+  currency. Required materials are needed in any case. Supplements only help to reach the recipe's total
+  value. With Allow All Item Types, players may offer any item of their own as a supplement. With Allow Gold
+  for Required, players may pay for missing required materials with gold. If the listed materials can't
+  reach the value, the rest can be paid in gold.
 - **Recognition.** A character's items count as a fixed material by identifier and item type. An item with
   the default identifier doesn't count, unless the material uses Change Identifier to name the identifier
   to look for.
@@ -333,9 +335,11 @@ name of a target item or material opens it.
 A player starts a craft from the Craft tab. Once the GM approves, the work goes on through the character's
 downtime.
 
-- **Start Craft.** The Requirements list every tool and skill the recipe asks for and what is still
-  missing. Then add owned materials, and pay any value still missing in gold. For a Spell Scroll, pick the
-  spell and set its save DC and attack bonus, which default to the crafter's own.
+- **Start Craft.** Below the item, the Requires chips list every tool and skill the recipe asks for and
+  what is still missing. Then add owned materials as cards under Required and Supplements and, where the
+  recipe allows it, pay in gold: for missing required materials, for a currency supplement, or for the value
+  still missing. The bar shows the value reached. For a Spell Scroll, pick the spell and set its save DC and
+  attack bonus, which default to the crafter's own.
 - **Quantity.** Craft the recipe several times in a row. Materials and cost multiply, and each run takes its
   own crafting time. Quantity isn't offered for containers.
 - **Approval.** The order goes to the GM as a chat card. On acceptance, materials and gold are spent and an
@@ -356,7 +360,7 @@ downtime.
   <tr>
     <td width="50%">
       <strong>Start Craft dialog</strong><br>
-      <img src="docs/example_new_craft_order.png" alt="Start Craft dialog with material selection and a fill-with-gold option">
+      <img src="docs/example_new_craft_order.png" alt="Start Craft dialog with required materials, supplements and gold options">
     </td>
     <td width="50%">
       <strong>Craft confirmation</strong><br>

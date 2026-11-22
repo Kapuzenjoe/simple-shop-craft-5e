@@ -1,0 +1,13 @@
+<div class="quantity">
+    <a class="adjustment-button always-interactive" data-action="stepMaterialQuantity" data-index="{{ index }}"
+       {{#if itemId}}data-item-id="{{ itemId }}" data-max="{{ max }}"{{/if}} data-step="-1"
+       aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopEditor.DecreaseQuantity' }}">
+        <i class="fa-solid fa-minus" inert></i>
+    </a>
+    <span class="value">{{ label }}</span>
+    <a class="adjustment-button always-interactive" data-action="stepMaterialQuantity" data-index="{{ index }}"
+       {{#if itemId}}data-item-id="{{ itemId }}" data-max="{{ max }}"{{/if}} data-step="1"
+       aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopEditor.IncreaseQuantity' }}">
+        <i class="fa-solid fa-plus" inert></i>
+    </a>
+</div>

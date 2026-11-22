@@ -138,6 +138,7 @@
  * @property {string} [uuid]        UUID of the referenced material item.
  * @property {RecipeMaterialCriteria|null} [criteria]  Type/subtype/value rule instead of a fixed reference.
  * @property {boolean} required     Whether this slot must have a resolved match to start crafting.
+ * @property {boolean} currency     Whether this slot is an amount of currency, given by `value`, instead of an item.
  * @property {number} quantity      Number of matching units required to fully satisfy this slot.
  * @property {object} value               Crafting value per contributed unit: for a fixed reference, an
  *                                         override of the item's own price; for a criteria rule, the
@@ -168,6 +169,8 @@
  * @property {number} targetQuantity              Units produced per craft (e.g. 20 for a stack of arrows).
  * @property {RecipeMaterialData[]} materials    Fixed materials required by this recipe.
  * @property {boolean} allowFreeformMaterials    Whether players may substitute any sufficiently valuable item.
+ * @property {boolean} allowGold                  Whether players may replace missing required materials with
+ *                                                their own gold.
  * @property {boolean} ignoreCraftValue           Whether this recipe requires only material presence, ignoring
  *                                                the crafting-value threshold entirely.
  * @property {Set<string>} unlockedFor           Actor UUIDs allowed to start this craft.

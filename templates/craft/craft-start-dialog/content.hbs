@@ -1,36 +1,61 @@
 <section class="tab active craft-start-content">
 
-<fieldset>
-    <legend>{{ localize "SIMPLE_SHOP_CRAFT_5E.ShopEditor.ActingAs" }}</legend>
-    <p>{{ actorName }}</p>
-</fieldset>
-
 {{#if noActor}}
 <p class="hint">{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.NoActor" }}</p>
 {{else if locked}}
 <p class="hint warning">{{ localize "SIMPLE_SHOP_CRAFT_5E.ShopManager.Recipes.Locked" }}</p>
 {{else}}
 
-<fieldset class="card-tray">
-    <legend>{{ displayName }}</legend>
-    <ol class="value-list unlist">
-        <li class="value-row">
-            <img class="gold-icon" src="{{ targetItem.img }}" alt="{{ targetItem.name }}">
-            <div class="name-stacked">
-                <span class="title">
-                    {{ targetItem.name }}
-                    {{#if (gt recipe.targetQuantity 1)}}<span class="bundle-size">(&times;{{ recipe.targetQuantity }})</span>{{/if}}
-                </span>
-            </div>
-        </li>
-    </ol>
-    {{#unless targetItem}}
-    <p class="hint error">{{ localize "SIMPLE_SHOP_CRAFT_5E.ShopEditor.SuppressedNotFound" }}</p>
-    {{/unless}}
-    {{#if countField}}
-    {{> "dnd5e.fieldlist" countField}}
-    {{/if}}
-</fieldset>
+<div class="craft-header">
+    <img class="gold-icon" src="{{ targetItem.img }}" alt="{{ targetItem.name }}">
+    <div class="craft-requires flexcol">
+        {{#each requirementGroups}}
+        <div class="requirement-group">
+            <span class="requirement-icon hint"
+                  data-tooltip="{{#if this.heading}}{{ this.heading }}{{else}}{{ localize 'SIMPLE_SHOP_CRAFT_5E.CraftStart.Requires' }}{{/if}}">
+                {{#each this.icons}}
+                {{#unless @first}}<span class="separator">{{ ../separator }}</span>{{/unless}}
+                {{ dnd5e-icon this }}
+                {{/each}}
+            </span>
+            <ul class="pills">
+                {{#each this.entries}}
+                <li class="pill{{#if this.met}} green{{else if this.dimmed}}{{else}} maroon{{/if}}"
+                    {{#if this.note}}data-tooltip="{{ this.note }}"{{/if}}>
+                    <i class="fa-solid {{#if this.met}}fa-check{{else}}fa-xmark{{/if}}" inert></i>
+                    {{ this.label }}
+                </li>
+                {{/each}}
+            </ul>
+        </div>
+        {{#if this.atLeastOne}}
+        <p class="hint">{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.AtLeastOne" }}</p>
+        {{/if}}
+        {{/each}}
+        <div class="craft-meta">
+            <span class="hint">
+                {{#if (gt recipe.targetQuantity 1)}}{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.Makes" quantity=recipe.targetQuantity }} &middot; {{/if}}
+                <i class="fa-solid fa-clock" inert></i> {{ duration }}
+            </span>
+            {{#if count}}
+            <label class="craft-count hint" data-tooltip="{{ localize 'DND5E.Quantity' }}">
+                <i class="fa-solid fa-layer-group" inert></i>
+                <input type="number" name="count" value="{{ count }}" min="1" step="1">
+            </label>
+            {{/if}}
+            {{#if workshop}}
+            <label class="workshop hint" data-tooltip="{{ localize 'SIMPLE_SHOP_CRAFT_5E.CraftStart.WorkshopAccess' }}">
+                <i class="fa-solid fa-warehouse" inert></i>
+                <dnd5e-checkbox name="workshopClaimed" {{ checked workshop.checked }}
+                                aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.CraftStart.WorkshopAccess' }}"></dnd5e-checkbox>
+            </label>
+            {{/if}}
+        </div>
+    </div>
+</div>
+{{#unless targetItem}}
+<p class="hint error">{{ localize "SIMPLE_SHOP_CRAFT_5E.ShopEditor.SuppressedNotFound" }}</p>
+{{/unless}}
 
 {{#if recipe.spellScroll}}
 <fieldset class="card-tray">
@@ -59,96 +84,38 @@
 </fieldset>
 {{/if}}
 
-{{#if requirementGroups.length}}
-<fieldset>
-    <legend>{{ localize "DND5E.Requirements" }}</legend>
-    <section class="items-list">
-        {{#each requirementGroups}}
-        <div class="items-section card">
-            {{#if this.heading}}
-            <div class="items-header header">
-                <h3 class="item-name">{{ this.heading }}</h3>
-            </div>
-            {{/if}}
-            <ul class="item-list unlist">
-                {{#each this.entries}}
-                <li class="item{{#if this.dimmed}} suppressed{{/if}}">
-                    <div class="item-row">
-                        <div class="item-name">
-                            <i class="fa-solid fa-fw {{#if this.met}}fa-check success{{else}}fa-xmark failure{{/if}}" inert></i>
-                            <div class="name name-stacked">
-                                <span class="title">{{ this.label }}</span>
-                                {{#if (or this.workshop this.notProficient this.notInInventory)}}
-                                <span class="subtitle">
-                                    {{#if this.workshop}}{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.Workshop" }}{{/if}}
-                                    {{#if this.notProficient}}{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.NotProficient" }}{{/if}}
-                                    {{#if (and this.notProficient this.notInInventory)}}&middot;{{/if}}
-                                    {{#if this.notInInventory}}{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.NotInInventory" }}{{/if}}
-                                </span>
-                                {{/if}}
-                            </div>
-                        </div>
-                    </div>
-                </li>
-                {{/each}}
-            </ul>
-        </div>
-        {{#if this.atLeastOne}}
-        <p class="hint">{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.AtLeastOne" }}</p>
-        {{/if}}
-        {{#if this.workshopField}}
-        {{> "dnd5e.fieldlist" this.workshopField}}
-        {{/if}}
-        {{/each}}
-    </section>
-</fieldset>
-{{/if}}
-
+{{#each materialSections}}
 <fieldset class="card-tray">
-    <legend>{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.CraftingMaterials" }}</legend>
-    {{> "modules/simple-shop-craft-5e/templates/shared/item-table.hbs" materialsTable}}
-
-    {{#if allowFreeform}}
+    <legend>{{ localize this.label }}</legend>
+    <ul class="material-cards flexcol unlist">
+        {{#each this.cards}}
+        {{> "modules/simple-shop-craft-5e/templates/craft/craft-start-dialog/material-card.hbs" this }}
+        {{/each}}
+    </ul>
+    {{#if this.dropArea}}
     <div class="drop-area" data-drop-area>
         <p class="hint">{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.DropMaterialHint" }}</p>
     </div>
     {{/if}}
 </fieldset>
-
-{{#unless requiredAvailable}}
-<p class="hint error">{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.RequiredMissing" }}</p>
-{{/unless}}
+{{else}}
+<p class="hint">{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.MaterialsNone" }}</p>
+{{/each}}
 
 {{#unless recipe.ignoreCraftValue}}
-<fieldset class="card-tray">
-    <legend>{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.MaterialValue" }}</legend>
-    {{#unless materialsMet}}
-    <p class="hint error">{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.ValueMissing" }}</p>
-    {{/unless}}
-
-    <p class="hint">
-        {{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.Supplied" }}:
+<ul class="pills">
+    <li class="pill{{#if materialsMet}} green{{else}} maroon{{/if}}">
+        <i class="fa-solid {{#if materialsMet}}fa-check{{else}}fa-xmark{{/if}}" inert></i>
         {{> "modules/simple-shop-craft-5e/templates/shared/currency-parts.hbs" parts=suppliedParts }}
-    </p>
-    <p class="hint{{#unless materialsMet}} error{{/unless}}">
-        {{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.Threshold" }}:
+        &sol;
         {{> "modules/simple-shop-craft-5e/templates/shared/currency-parts.hbs" parts=thresholdParts }}
-    </p>
-
-    {{#if goldField}}
-    {{> "dnd5e.fieldlist" goldField}}
-    {{#if fillWithGold}}
-    <p class="hint">
-        {{ localize "SIMPLE_SHOP_CRAFT_5E.GoldFilled" }}:
-        {{> "modules/simple-shop-craft-5e/templates/shared/currency-parts.hbs" parts=goldParts }}
-    </p>
-    {{#if goldInsufficient}}
-    <p class="hint">{{ localize "SIMPLE_SHOP_CRAFT_5E.ShopCart.InsufficientFunds" }}</p>
-    {{/if}}
-    {{/if}}
-    {{/if}}
-</fieldset>
+    </li>
+</ul>
 {{/unless}}
+
+{{#if startBlocker}}
+<p class="hint">{{ startBlocker }}</p>
+{{/if}}
 
 {{/if}}
 </section>

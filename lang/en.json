@@ -1,6 +1,5 @@
 {
   "SIMPLE_SHOP_CRAFT_5E": {
-    "Material": "Material",
     "SHOP": {
       "FIELDS": {
         "name": { "label": "Shop Name" },
@@ -62,8 +61,12 @@
           "hint": "How many units this recipe produces per craft — defaults to the item's own stack size."
         },
         "allowFreeformMaterials": {
-          "label": "Allow Freeform Materials",
-          "hint": "Players may substitute any item of sufficient value for the fixed materials below."
+          "label": "Allow All Item Types",
+          "hint": "Players may add any item of their own as a supplement to help cover the material value."
+        },
+        "allowGold": {
+          "label": "Allow Gold for Required",
+          "hint": "Players may replace missing required materials with gold, at the price of each material. The amount counts toward the material value."
         },
         "ignoreCraftValue": {
           "label": "Ignore Crafting Value",
@@ -160,6 +163,11 @@
     },
     "RecipeEditor": {
       "TargetItem": "Target Item",
+      "Tabs": {
+        "Recipe": "Recipe",
+        "Materials": "Materials"
+      },
+      "TargetFirst": "Choose a target item first.",
       "PickTargetItem": "Choose Target Item",
       "RemoveTargetItem": "Remove Target Item",
       "SpellScroll": "Spell Scroll",
@@ -168,11 +176,15 @@
       "SpellScrollSourcePrepared": "Prepared",
       "SpellScrollSourceOwned": "Owned",
       "SpellScrollSourceCompendium": "Any from Compendium",
-      "MaterialsNone": "No materials yet.",
       "AddMaterial": "Add Material",
       "AddMaterialCriteria": "Add Material Rule",
-      "MaterialRequired": "Toggle Required",
-      "DropMaterialHint": "Drop an item here, pick one with <i class=\"fas fa-plus\"></i>, or add a material rule with <i class=\"fas fa-filter\"></i>.",
+      "MaterialsRequired": "Required",
+      "MaterialsRequiredHint": "You need all of these to start crafting. With Allow Gold for Required, players can pay for missing ones in gold instead.",
+      "MaterialsSupplements": "Supplements",
+      "MaterialsSupplementsHint": "Add these to reach the material value, if the recipe uses one. They are not mandatory, but the required materials and the value must both be met.",
+      "MaterialMoveToRequired": "Make Required",
+      "MaterialMoveToSupplements": "Make Supplement",
+      "DropMaterialHint": "You can also drop an item onto this section.",
       "MaterialCriteriaTitle": "Add Material Rule",
       "MaterialCriteriaType": "Item Type",
       "MaterialCriteriaChooseType": "Choose a type…",
@@ -187,8 +199,10 @@
       "TargetNoIdentifierWarning": "This item still has the default Identifier, so crafted copies never stack onto owned items. Change its Identifier to allow stacking.",
       "SharedIdentifierWarning": "This item has the same Identifier as {name}, which it was copied from, so both may count as the same item. Change it in the item's Identifier field.",
       "UnresolvedWarning": "This material could no longer be resolved — remove it or fix its reference.",
-      "RequiredMaterialsValue": "Required Materials Value",
-      "CraftValueIgnored": "Crafting value is ignored for this recipe.",
+      "MaterialValue": "Material Value",
+      "RequiredValue": "Required Value",
+      "RequiredValueHint": "Materials must reach this value together. Leave empty to use the rules-based value for the target item.",
+      "MaterialGoldAuto": "Added automatically, as the listed materials do not reach the value. Players can pay this in gold.",
       "MaterialCriteriaTypeRequired": "Choose an item type.",
       "Unlock": "Unlock",
       "UnlockModeIndividual": "Individual",
@@ -519,10 +533,11 @@
     "CraftStart": {
       "NoActor": "The acting character is no longer available.",
       "Spell": "Spell",
+      "Requires": "Requires",
+      "Makes": "Makes ×{quantity}",
       "ChooseSpell": "Choose Spell",
       "RemoveSpell": "Remove Spell",
       "NoEligibleSpell": "No eligible spell available at this level.",
-      "CraftingMaterials": "Crafting Materials",
       "MaterialsNone": "No materials required.",
       "OneNeeded": "one needed",
       "AllNeeded": "all needed",
@@ -533,15 +548,21 @@
       "WorkshopAccess": "Workshop Access",
       "MaterialMissing": "Not in your inventory.",
       "MaterialInsufficient": "Only {owned} of {required} available.",
-      "MaterialRequired": "Required to start crafting",
-      "MaterialValue": "Material Value",
-      "RequiredMissing": "Not all required materials are supplied yet.",
+      "Required": "Required",
+      "Supplements": "Supplements",
+      "RequirementsMissing": "Requirements not met.",
+      "SpellMissing": "Choose a spell.",
+      "RequiredMissing": "Some required materials are missing.",
       "ValueMissing": "The supplied material value doesn't meet the threshold yet.",
-      "DropMaterialHint": "Drop an item here to use it as a material.",
+      "DropMaterialHint": "Drop an item here to use it as a supplement.",
       "MustOwnMaterial": "You can only use your own items as materials.",
-      "Supplied": "Supplied",
-      "Threshold": "Required",
-      "FillWithGold": "Fill with Gold",
+      "Pay": "Pay with gold",
+      "ShowMoreStacks": "Show {count} more",
+      "ShowFewerStacks": "Show fewer",
+      "Owned": "{count} owned",
+      "GoldReplacesRequired": "Replaces the missing required materials.",
+      "GoldCoversValue": "Covers the missing material value.",
+      "ReplacedByGold": "Replaced by gold.",
       "Start": "Start Craft",
       "Requested": "Craft request sent — waiting for GM confirmation."
     },
@@ -582,7 +603,6 @@
     "CrafterFeat": "Crafter Feat",
     "PassionateTrader": "Passionate Trader",
     "Owner": "Owner",
-    "Recipe": "Recipe",
     "Unknown": "Unknown",
     "NewRecipePlaceholder": "New Recipe",
     "ItemNotFound": "Item not found",
@@ -598,7 +618,7 @@
       "Accepted": "Accepted",
       "Rejected": "Rejected"
     },
-    "GoldFilled": "From Gold",
+    "GoldPaid": "Paid in Gold",
     "NoActorSelectedHint": "No character selected — pick one under \"Player\" first.",
     "Custom": "Custom"
   }
