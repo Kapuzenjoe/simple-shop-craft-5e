@@ -4,10 +4,13 @@
 
 - Added tool chips to the Craft tab for filtering the recipes by tool.
 - Added choosing the skills allowed for haggling and a fixed haggling DC per shop in the Vendor Settings.
+- Added a status for the recipes in the Craft tab: recipes the character can't craft are grayed out with the reasons, and recipes that need gold for missing materials are marked.
+- Added a toggle to the Craft tab to show only the recipes the character can craft.
 - Changed choosing the acting character for crafting from the Start Craft dialog to the Craft tab.
 - Changed the minimum supported dnd5e version from 5.3 to 6.1.
 - Changed the crafting cost of nonmagical items to follow dnd5e, which rounds the gold cost down.
 - Changed the hints below the fields of the recipe editor, the shop configuration and the item generator to be shown as a help icon next to the label.
+- Changed the Craft tab to show the required tools and skills in their own column and to hide the Unlocked and menu columns from players.
 - Fixed spells and other non-inventory items being accepted as recipe materials when dropped onto a recipe.
 - Reworked the Start Craft dialog and the recipe editor:
   - Added the recipe option "Allow Gold for Required", which lets players pay for missing required materials with gold.

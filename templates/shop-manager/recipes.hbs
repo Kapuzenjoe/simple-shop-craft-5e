@@ -43,6 +43,13 @@
                 aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopEditor.SortByName' }}">
             <i class="fa-solid fa-arrow-down-a-z" inert></i>
         </button>
+        {{#if hasActor}}
+        <button type="button" class="filter-control craftable-control always-interactive
+                {{~#if craftableOnly}} active{{/if}}" data-tooltip aria-pressed="{{ craftableOnly }}"
+                aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopManager.Recipes.ShowOnlyCraftable' }}">
+            <i class="fa-solid fa-hammer" inert></i>
+        </button>
+        {{/if}}
         <button type="button" class="filter-control group-control always-interactive" data-tooltip
                 aria-label="{{ localize 'DND5E.FilterGroupCategory' }}">
             <i class="fa-solid fa-layer-group" inert></i>

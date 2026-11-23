@@ -1,5 +1,8 @@
 import { CRAFTING_TOOLS, PROFICIENCY_MODES, SETTING_KEYS, SPELL_SCROLL_SOURCES, UNLOCK_MODES } from "../config.mjs";
-import { bulkFromUuid, getCraftingTools, getStarterUuids, itemRef, resolveBundleSize, toCopper } from "../utils.mjs";
+import {
+  bulkFromUuid, canAffordCP, getCraftingTools, getStarterUuids, itemRef, matchIdentifier, resolveBundleSize,
+  resolveBundleSizes, resolveEntries, resolveMaterialPrice, resolveUnitPrice, toCopper
+} from "../utils.mjs";
 import { EnchantedItemBlueprint } from "./enchanted-item-blueprint.mjs";
 import SettingCollectionMixin from "./setting-collection-mixin.mjs";
 
@@ -9,7 +12,9 @@ const {
 } = foundry.data.fields;
 
 /**
- * @import { RecipeData, RecipeMaterialData, RecipeProficiencyResult } from "../_types.mjs";
+ * @import {
+ *   RecipeCraftCheck, RecipeData, RecipeMaterialData, RecipeMaterialResult, RecipeProficiencyResult
+ * } from "../_types.mjs";
  */
 
 /**
@@ -45,6 +50,21 @@ export class RecipeMaterial extends foundry.abstract.DataModel {
       })
     };
   }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Find the items of an actor that can supply this material.
+   * @param {Actor5e} actor
+   * @param {Item5e|object|null} item  The item this material resolves to.
+   * @returns {Item5e[]}
+   */
+  findItems(actor, item) {
+    const { type, subtype } = this.criteria ?? {};
+    if ( type ) return (actor.itemTypes[type] ?? []).filter(i => !subtype || (i.system.type?.value === subtype));
+    const identifier = matchIdentifier(this, item);
+    return identifier ? Array.from(actor.identifiedItems.get(identifier, { type: item?.type }) ?? []) : [];
+  }
 }
 
 /* -------------------------------------------- */
@@ -66,6 +86,19 @@ export class Recipe extends SettingCollectionMixin(foundry.abstract.DataModel, S
 
   /** @override */
   static LOCALIZATION_PREFIXES = ["SIMPLE_SHOP_CRAFT_5E.RECIPE"];
+
+  /* -------------------------------------------- */
+
+  /**
+   * Localization keys of the reasons a craft can't be started, in the order they are checked.
+   * @type {Record<string, string>}
+   */
+  static BLOCKER_LABELS = {
+    eligible: "SIMPLE_SHOP_CRAFT_5E.CraftStart.RequirementsMissing",
+    required: "SIMPLE_SHOP_CRAFT_5E.CraftStart.RequiredMissing",
+    value: "SIMPLE_SHOP_CRAFT_5E.CraftStart.ValueMissing",
+    funds: "SIMPLE_SHOP_CRAFT_5E.ShopCart.InsufficientFunds"
+  };
 
   /* -------------------------------------------- */
 
@@ -244,6 +277,157 @@ export class Recipe extends SettingCollectionMixin(foundry.abstract.DataModel, S
     }
 
     return { toolStatuses, skillStatuses, eligible };
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Find what an actor owns of this recipe's materials, with the crafting value of one unit of each item.
+   * @param {Actor5e|null} actor
+   * @param {Item5e[]} [freeformItems]  Further owned items offered as materials.
+   * @returns {Promise<{ lines: object[], freeform: object[] }>}  Per material the owned `stacks`, which for a rule
+   *   are the items worth at least its value.
+   */
+  async checkStock(actor, freeformItems=[]) {
+    const materials = await resolveEntries(this.materials);
+    const found = materials.map(({ entry, item }) => (actor && !entry.currency) ? entry.findItems(actor, item) : []);
+    const bundleSizes = await resolveBundleSizes([...found.flat(), ...freeformItems]);
+    const stackOf = item => {
+      const price = resolveUnitPrice(item, { bundleSize: bundleSizes.get(item.id) });
+      return { item, quantity: item.system.quantity, valueCP: price ? toCopper(price.value, price.denomination) : 0 };
+    };
+    return {
+      lines: materials.map(({ entry, item }, index) => {
+        const minCP = (entry.criteria?.type && (entry.value?.value != null))
+          ? toCopper(entry.value.value, entry.value.denomination) : 0;
+        return { index, entry, item, stacks: found[index].map(stackOf).filter(stack => stack.valueCP >= minCP) };
+      }),
+      freeform: freeformItems.map(stackOf)
+    };
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Choose which units of the owned stacks supply each material. A rule takes any number of units, other
+   * materials only as many as they need.
+   * @param {{ lines: object[], freeform: object[] }} stock  Result of `checkStock`.
+   * @param {object} [options]
+   * @param {number} [options.count=1]                  Number of runs of the recipe.
+   * @param {Map<string, number>} [options.quantities]  Units chosen per stack, keyed `{index}:{itemId}`. Without it,
+   *   every unit that can be used is chosen.
+   * @returns {{ lines: object[], freeform: object[] }}  The stock, with `candidates` added to each material.
+   */
+  allocateStock(stock, { count=1, quantities=null }={}) {
+    const allocated = new Map(stock.freeform.map(({ item }) => [item.id, 1]));
+    const lines = stock.lines.map(line => {
+      const limit = line.entry.criteria?.type ? Infinity : line.entry.quantity * count;
+      let units = 0;
+      const candidates = line.stacks.map(({ item, quantity, valueCP }) => {
+        const available = Math.max(0, quantity - (allocated.get(item.id) ?? 0));
+        const max = Math.min(available, limit - units);
+        const requested = quantities ? (quantities.get(`${line.index}:${item.id}`) ?? 0) : Infinity;
+        const selected = Math.min(requested, max);
+        units += selected;
+        allocated.set(item.id, (allocated.get(item.id) ?? 0) + selected);
+        return { item, available, max, selected, valueCP };
+      });
+      return { ...line, candidates };
+    });
+    return { ...stock, lines };
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Evaluate the chosen materials against the recipe: the gold to pay for what is missing, and whether the
+   * materials and the gold are available.
+   * @param {Actor5e|null} actor
+   * @param {{ lines: object[], freeform: object[] }} stock  Result of `allocateStock`.
+   * @param {object} options
+   * @param {number} [options.count=1]  Number of runs of the recipe.
+   * @param {number} options.thresholdCP  Material value required, in copper.
+   * @param {Set<string>} [options.paid]  Gold payments chosen: `"required"`, `"value"`, or a currency index. Without
+   *   it, gold is paid wherever the recipe allows it.
+   * @returns {RecipeMaterialResult}
+   */
+  checkGold(actor, { lines, freeform }, { count=1, thresholdCP, paid=new Set(["required", "value"]) }) {
+    const fixedLines = lines.filter(({ entry }) => !entry.currency).map(line => {
+      const { entry, item, candidates } = line;
+      const needed = entry.quantity * count;
+      const suppliedUnits = candidates.reduce((sum, c) => sum + c.selected, 0);
+      const suppliedLineCP = (entry.value?.value != null)
+        ? Math.min(suppliedUnits, needed) * toCopper(entry.value.value, entry.value.denomination)
+        : candidates.reduce((sum, c) => sum + (c.selected * c.valueCP), 0);
+      const unitPrice = resolveMaterialPrice(entry, item);
+      const unitCP = unitPrice ? toCopper(unitPrice.value, unitPrice.denomination) : 0;
+      const missingUnits = Math.max(0, needed - suppliedUnits);
+      const replaceable = entry.required && this.allowGold && (unitCP > 0) && (missingUnits > 0);
+      const replacedCP = (replaceable && paid.has("required")) ? missingUnits * unitCP : 0;
+      return {
+        ...line, required: entry.required, quantity: needed, suppliedUnits, slotMet: suppliedUnits >= needed,
+        suppliedLineCP, unitCP, replaceable, replacedCP
+      };
+    });
+    const currencyLines = lines.filter(({ entry }) => entry.currency).map(({ index, entry }) => {
+      const costCP = toCopper(entry.value.value ?? 0, entry.value.denomination) * count;
+      return {
+        currency: true, index, required: entry.required, costCP, paid: entry.required || paid.has(String(index))
+      };
+    });
+    const currencyCP = currencyLines.filter(l => l.paid).reduce((sum, l) => sum + l.costCP, 0);
+    const replacedCP = fixedLines.reduce((sum, l) => sum + l.replacedCP, 0);
+    const replaceableCP = fixedLines.reduce((sum, l) => {
+      return sum + (l.replaceable ? (l.quantity - l.suppliedUnits) * l.unitCP : 0);
+    }, 0);
+    const baseCP = fixedLines.reduce((sum, l) => sum + l.suppliedLineCP, 0)
+      + freeform.reduce((sum, stack) => sum + stack.valueCP, 0) + replacedCP + currencyCP;
+    const listedCP = fixedLines.reduce((sum, l) => sum + (l.unitCP * l.quantity), 0)
+      + currencyLines.reduce((sum, l) => sum + l.costCP, 0);
+    const shortfallCP = this.ignoreCraftValue ? 0 : Math.max(0, thresholdCP - baseCP);
+    const goldValueOffered = (shortfallCP > 0) && (thresholdCP > listedCP);
+    const dynamicCP = (goldValueOffered && paid.has("value")) ? shortfallCP : 0;
+    const suppliedCP = baseCP + dynamicCP;
+    const materialsMet = this.ignoreCraftValue || (suppliedCP >= thresholdCP);
+    const requiredMet = fixedLines.every(l => !l.required || l.slotMet || (l.replacedCP > 0));
+
+    const goldCP = replacedCP + currencyCP + dynamicCP;
+    const goldInsufficient = !!actor && (goldCP > 0) && !canAffordCP(actor, goldCP);
+
+    return {
+      fixedLines, currencyLines, suppliedCP, shortfallCP, materialsMet, requiredMet, goldCP, goldInsufficient,
+      replaceableCP, goldValueOffered
+    };
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Check whether an actor can craft this recipe with what it owns, and what is missing if not. Further materials
+   * of a recipe that allows freeform materials are not known beforehand.
+   * @param {Actor5e} actor
+   * @param {object} options
+   * @param {number} options.thresholdCP  Material value required, in copper.
+   * @returns {Promise<RecipeCraftCheck>}
+   */
+  async checkCraft(actor, { thresholdCP }) {
+    const { eligible } = this.checkProficiency(actor);
+    const stock = this.allocateStock(await this.checkStock(actor));
+    const met = ({ requiredMet, materialsMet, goldInsufficient }) => requiredMet && materialsMet && !goldInsufficient;
+    const withoutGold = this.checkGold(actor, stock, { thresholdCP, paid: new Set() });
+    const withGold = this.checkGold(actor, stock, { thresholdCP });
+
+    let status = "blocked";
+    if ( eligible ) {
+      if ( met(withoutGold) ) status = "ready";
+      else if ( met(withGold) ) status = "gold";
+      else if ( this.allowFreeformMaterials ) status = "neutral";
+    }
+    const reasons = [
+      !eligible && "eligible", !withGold.requiredMet && "required", !withGold.materialsMet && "value",
+      withGold.goldInsufficient && "funds"
+    ].filter(Boolean);
+    return { status, reasons };
   }
 
   /* -------------------------------------------- */

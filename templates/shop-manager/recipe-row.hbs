@@ -1,4 +1,5 @@
-<li class="item{{#if targetMissing}} suppressed{{/if}}" data-id="{{ recipe._id }}" data-recipe-id="{{ recipe._id }}"
+<li class="item{{#if targetMissing}} suppressed{{/if}}{{#if (eq craftStatus "blocked")}} unavailable{{/if}}"
+    data-id="{{ recipe._id }}" data-recipe-id="{{ recipe._id }}"
     data-name="{{ displayName }}" data-type="{{ type }}" data-material-value="{{ materialValueCP }}"
     {{#if targetMissing}}{{#unless @root.isGM}}hidden{{/unless}}{{/if}}>
     <div class="item-row">
@@ -11,13 +12,12 @@
             <i class="fa-solid fa-triangle-exclamation error"
                data-tooltip="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopEditor.SuppressedNotFound' }}"></i>
             {{/if}}
-            {{#if toolProfTooltip}}
-            <i class="fa-solid fa-hammer proficiency-icon" data-tooltip="{{ toolProfTooltip }}"
+            {{#if (eq craftStatus "blocked")}}
+            <i class="fa-solid fa-triangle-exclamation warning" data-tooltip="{{ statusTooltip }}"
                data-tooltip-class="simple-shop-craft-5e stacked-tooltip"></i>
-            {{/if}}
-            {{#if skillProfTooltip}}
-            <i class="fa-solid fa-briefcase proficiency-icon" data-tooltip="{{ skillProfTooltip }}"
-               data-tooltip-class="simple-shop-craft-5e stacked-tooltip"></i>
+            {{else if (eq craftStatus "gold")}}
+            <i class="fa-solid fa-coins info"
+               data-tooltip="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopManager.Recipes.WithGold' }}"></i>
             {{/if}}
         </div>
         <div class="item-detail item-materialValue{{#unless materialValueDisplay}} empty{{/unless}}">
@@ -26,19 +26,31 @@
             {{/if}}
         </div>
         <div class="item-detail item-duration">{{ durationDisplay }}</div>
+        <div class="item-detail item-requires">
+            <span class="slot">
+                {{#if toolProfTooltip}}
+                <i class="fa-solid fa-hammer proficiency-icon" data-tooltip="{{ toolProfTooltip }}"
+                   data-tooltip-class="simple-shop-craft-5e stacked-tooltip"></i>
+                {{/if}}
+            </span>
+            <span class="slot">
+                {{#if skillProfTooltip}}
+                <i class="fa-solid fa-briefcase proficiency-icon" data-tooltip="{{ skillProfTooltip }}"
+                   data-tooltip-class="simple-shop-craft-5e stacked-tooltip"></i>
+                {{/if}}
+            </span>
+        </div>
         {{#if @root.isGM}}
         <div class="item-detail item-unlocked"{{#if unlockedTooltip}}
              data-tooltip="{{ unlockedTooltip }}" data-tooltip-class="simple-shop-craft-5e stacked-tooltip"{{/if}}>
             {{ unlockedLabel }}
         </div>
-        {{/if}}
         <div class="item-detail item-controls always-visible">
-            {{#if @root.isGM}}
             <button type="button" class="unbutton config-button item-control always-interactive" data-context-menu
                     aria-label="{{ localize 'DND5E.AdditionalControls' }}">
                 <i class="fa-solid fa-ellipsis-vertical" inert></i>
             </button>
-            {{/if}}
         </div>
+        {{/if}}
     </div>
 </li>

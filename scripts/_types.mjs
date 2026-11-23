@@ -140,11 +140,11 @@
  * @property {boolean} required     Whether this slot must have a resolved match to start crafting.
  * @property {boolean} currency     Whether this slot is an amount of currency, given by `value`, instead of an item.
  * @property {number} quantity      Number of matching units required to fully satisfy this slot.
- * @property {object} value               Crafting value per contributed unit: for a fixed reference, an
- *                                         override of the item's own price; for a criteria rule, the
- *                                         qualifying minimum and the value credited per unit.
- * @property {number|null} value.value    The amount. `null` means no override (fixed) or no minimum (criteria).
- * @property {string} value.denomination  Currency denomination for the override.
+ * @property {object} value               Crafting value of one unit. If set, it replaces the item's own price and,
+ *                                         for a rule, is also the minimum value an item must have. For a currency
+ *                                         material it is the amount.
+ * @property {number|null} value.value    The amount. `null` means the item's own price.
+ * @property {string} value.denomination  Currency denomination of the amount.
  */
 
 /* -------------------------------------------- */
@@ -204,6 +204,31 @@
  *                                         listed tool.
  * @property {{ key: string, proficient: boolean }[]} skillStatuses  Proficiency in each listed skill.
  * @property {boolean} eligible            Whether the requirements are met for the recipe's proficiency mode.
+ */
+
+/* -------------------------------------------- */
+
+/**
+ * @typedef RecipeCraftCheck
+ * @property {"ready"|"gold"|"neutral"|"blocked"} status  Whether the actor can craft the recipe with what it owns,
+ *                                         only by paying gold, not knowably (freeform materials) or not at all.
+ * @property {string[]} reasons            Keys of `Recipe.BLOCKER_LABELS` that are not met.
+ */
+
+/* -------------------------------------------- */
+
+/**
+ * @typedef RecipeMaterialResult
+ * @property {object[]} fixedLines         Item and rule materials, each with the owned items that can supply it.
+ * @property {object[]} currencyLines      Currency materials, each with the gold it costs.
+ * @property {number} suppliedCP           Material value supplied, in copper.
+ * @property {number} shortfallCP          Material value still missing, in copper.
+ * @property {boolean} materialsMet        Whether the supplied value reaches the threshold.
+ * @property {boolean} requiredMet         Whether every required material is supplied or replaced by gold.
+ * @property {number} goldCP               Gold to pay, in copper.
+ * @property {boolean} goldInsufficient    Whether the actor cannot afford the gold to pay.
+ * @property {number} replaceableCP        Gold that could replace the missing required materials, in copper.
+ * @property {boolean} goldValueOffered    Whether gold may fill the missing material value.
  */
 
 /* -------------------------------------------- */

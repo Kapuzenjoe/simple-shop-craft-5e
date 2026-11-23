@@ -172,11 +172,37 @@ export default class ShopManager extends Application5e {
   /* -------------------------------------------- */
 
   /**
+   * Whether the recipes list hides the recipes the selected character can't craft.
+   * @type {boolean}
+   */
+  #craftableOnly = false;
+
+  /* -------------------------------------------- */
+
+  /**
    * Target items and crafting costs of the recipes, kept until the recipes change. The selected character and
    * tools do not affect them.
    * @type {{ recipes: Recipe[], entries: Map<Recipe, { item: object|null, cost: object|null }> }|null}
    */
   #resolvedRecipes = null;
+
+  /* -------------------------------------------- */
+
+  /**
+   * Hooks that refresh the recipes when the items or data of the selected character change, as `[name, id]`.
+   * @type {[string, number][]}
+   */
+  #hooks = [];
+
+  /* -------------------------------------------- */
+
+  /**
+   * Refresh the recipes once a burst of changes has settled.
+   * @type {Function}
+   */
+  #refreshRecipes = foundry.utils.debounce(() => {
+    if ( this.rendered ) this.render({ parts: ["recipes"] });
+  }, 250);
 
   /* -------------------------------------------- */
   /*  Rendering                                   */
@@ -231,6 +257,8 @@ export default class ShopManager extends Application5e {
       ...(context.isGM ? [{ value: "", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopManager.Recipes.AllRecipes") }] : []),
       ...actors.map(a => ({ value: a.uuid, label: a.name }))
     ].map(o => ({ ...o, selected: o.value === this.#actorUuid }));
+    context.hasActor = !!actor;
+    context.craftableOnly = this.#craftableOnly;
     const visibleRecipes = (actor || !context.isGM) ? recipes.filter(r => r.canCraft(actor)) : recipes;
     let cached = this.#resolvedRecipes;
     if ( cached?.recipes !== recipes ) {
@@ -247,6 +275,11 @@ export default class ShopManager extends Application5e {
     }
     const targetResolved = visibleRecipes.map(recipe => cached.entries.get(recipe));
     const craftCosts = targetResolved.map(({ cost }) => cost);
+    const checks = actor ? await Promise.all(visibleRecipes.map((recipe, index) => {
+      const item = targetResolved[index].item;
+      if ( recipe.isTargetMissing(item) ) return null;
+      return recipe.checkCraft(actor, { thresholdCP: recipe.craftThreshold(craftCosts[index], item) });
+    })) : [];
     const toolLabel = key => game.dnd5e.documents.Trait.keyLabel(key, { trait: "tool" });
     const skillLabel = key => _loc(CONFIG.DND5E.skills[key]?.label ?? key);
     const unlockedDisplay = recipe => {
@@ -275,10 +308,13 @@ export default class ShopManager extends Application5e {
           bundleSize: (recipe.targetQuantity > 1) ? recipe.targetQuantity : null,
           materialValueCP,
           materialValueDisplay: recipe.ignoreCraftValue ? null : breakdownCopper(materialValueCP),
-          durationDisplay: formatDuration(resolveTotalHours(recipe, craftCosts[index], item))
+          durationDisplay: formatDuration(resolveTotalHours(recipe, craftCosts[index], item)),
+          craftStatus: checks[index]?.status ?? null,
+          statusTooltip: (checks[index]?.reasons ?? []).map(key => _loc(Recipe.BLOCKER_LABELS[key])).join("\n")
         };
       })
-      .toSorted((a, b) => a.displayName.localeCompare(b.displayName));
+      .toSorted((a, b) => a.displayName.localeCompare(b.displayName))
+      .filter(row => !this.#craftableOnly || (row.craftStatus !== "blocked"));
     let total = 0;
     const toolCounts = new Map();
     for ( const row of recipeRows ) {
@@ -333,8 +369,11 @@ export default class ShopManager extends Application5e {
       columns: [
         { id: "materialValue", label: "SIMPLE_SHOP_CRAFT_5E.ShopManager.Recipes.MaterialValue" },
         { id: "duration", label: "DND5E.Duration" },
-        ...(context.isGM ? [{ id: "unlocked", label: "SIMPLE_SHOP_CRAFT_5E.ShopManager.Recipes.Unlocked" }] : []),
-        { id: "controls" }
+        { id: "requires", label: "SIMPLE_SHOP_CRAFT_5E.ShopManager.Recipes.Requires" },
+        ...(context.isGM ? [
+          { id: "unlocked", label: "SIMPLE_SHOP_CRAFT_5E.ShopManager.Recipes.Unlocked" },
+          { id: "controls" }
+        ] : [])
       ],
       rowTemplate: "modules/simple-shop-craft-5e/templates/shop-manager/recipe-row.hbs"
     });
@@ -386,6 +425,21 @@ export default class ShopManager extends Application5e {
       },
       jQuery: false
     });
+    const refresh = document => {
+      const { actor } = this._resolveActor();
+      if ( actor && ((document === actor) || (document.parent === actor)) ) this.#refreshRecipes();
+    };
+    this.#hooks = ["createItem", "updateItem", "deleteItem", "updateActor"]
+      .map(name => [name, Hooks.on(name, refresh)]);
+  }
+
+  /* -------------------------------------------- */
+
+  /** @inheritDoc */
+  _onClose(options) {
+    super._onClose(options);
+    for ( const [name, id] of this.#hooks ) Hooks.off(name, id);
+    this.#hooks = [];
   }
 
   /* -------------------------------------------- */
@@ -413,6 +467,10 @@ export default class ShopManager extends Application5e {
         if ( !tool ) return;
         if ( tool === ANY_VALUE ) this.#toolFilter = new Set();
         else if ( !this.#toolFilter.delete(tool) ) this.#toolFilter.add(tool);
+        this.render({ parts: ["recipes"] });
+      });
+      htmlElement.querySelector(".craftable-control")?.addEventListener("click", () => {
+        this.#craftableOnly = !this.#craftableOnly;
         this.render({ parts: ["recipes"] });
       });
       htmlElement.querySelectorAll(".item-tooltip[data-uuid]").forEach(el => applyLoadingTooltip(el));

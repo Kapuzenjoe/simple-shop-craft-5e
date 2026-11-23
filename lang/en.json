@@ -154,8 +154,11 @@
         "UnlockedAll": "All",
         "SearchRecipes": "Search Recipes",
         "AllRecipes": "— All Recipes —",
-        "MaterialValue": "Material Value",
+        "MaterialValue": "Cost",
         "SortByMaterialValue": "Sort by Material Value",
+        "Requires": "Requires",
+        "WithGold": "Craftable by paying gold for the missing materials.",
+        "ShowOnlyCraftable": "Show only craftable",
         "GroupByTool": "Group by Tool Proficiency",
         "NoTool": "No Tool",
         "Locked": "You haven't unlocked this recipe yet."

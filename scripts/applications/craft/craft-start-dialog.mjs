@@ -2,9 +2,8 @@ import { CraftMessageData } from "../../data/craft-message.mjs";
 import { Recipe, RecipeMaterial } from "../../data/recipe-data.mjs";
 import { ShopItemEntry } from "../../data/shop-data.mjs";
 import {
-  applyDropArea, applyLoadingTooltip, breakdownCopper, canAffordCP, formatDuration, matchIdentifier,
-  maxHoursPerWorkday, openItemSheet, recipeCraftCost, resolveBundleSize, resolveBundleSizes, resolveEntries,
-  resolveMaterialPrice, resolveTotalHours, resolveUnitPrice, subtypeOptions, toCopper
+  applyDropArea, applyLoadingTooltip, breakdownCopper, formatDuration, maxHoursPerWorkday, openItemSheet,
+  recipeCraftCost, resolveBundleSize, resolveTotalHours, subtypeOptions
 } from "../../utils.mjs";
 
 const { Dialog5e } = game.dnd5e.applications.api;
@@ -420,7 +419,7 @@ export default class CraftStartDialog extends Dialog5e {
 
     const materialLines = [
       ...state.fixedLines.flatMap(l => l.candidates.filter(c => c.selected > 0)
-        .map(c => ({ item: state.actor.items.get(c.id), quantity: c.selected }))),
+        .map(c => ({ item: c.item, quantity: c.selected }))),
       ...state.freeformItems.map(item => ({ item, quantity: 1 }))
     ];
     await CraftMessageData.create({
@@ -534,99 +533,17 @@ export default class CraftStartDialog extends Dialog5e {
       };
     }
 
-    const materialsResolved = await resolveEntries(recipe.materials);
     const freeformItems = actor
       ? Array.from(this.#freeformIds).map(id => actor.items.get(id)).filter(Boolean)
       : [];
-    const rawCandidates = materialsResolved.map(({ entry, item }) => {
-      if ( !actor ) return [];
-      if ( entry.criteria?.type ) {
-        return actor.items.filter(i => {
-          if ( i.type !== entry.criteria.type ) return false;
-          if ( entry.criteria.subtype && (i.system.type?.value !== entry.criteria.subtype) ) return false;
-          return true;
-        });
-      }
-      const identifier = matchIdentifier(entry, item);
-      return identifier
-        ? actor.items.filter(i => (i.system.identifier === identifier) && (!item || (i.type === item.type)))
-        : [];
-    });
-    const bundleSizes = await resolveBundleSizes([...rawCandidates.flat(), ...freeformItems]);
-    const allocated = new Map(freeformItems.map(item => [item.id, 1]));
-
-    const fixedLines = materialsResolved.map(({ entry, item }, index) => {
-      if ( entry.currency ) return null;
-      const isRule = !!entry.criteria?.type;
-      const needed = entry.quantity * count;
-      const limit = isRule ? Infinity : needed;
-      const minValueCP = (entry.value?.value != null) ? toCopper(entry.value.value, entry.value.denomination) : null;
-      let suppliedUnits = 0;
-      const candidates = rawCandidates[index]
-        .filter(i => !isRule || (materialValueCP(i, bundleSizes.get(i.id)) >= (minValueCP ?? 0)))
-        .map(i => {
-          const valueCP = materialValueCP(i, bundleSizes.get(i.id));
-          const available = Math.max(0, i.system.quantity - (allocated.get(i.id) ?? 0));
-          const max = Math.min(available, limit - suppliedUnits);
-          const requested = this.#materialQuantities.get(`${index}:${i.id}`) ?? 0;
-          const selected = Math.min(requested, max);
-          suppliedUnits += selected;
-          allocated.set(i.id, (allocated.get(i.id) ?? 0) + selected);
-          return {
-            id: i.id, name: i.name, img: i.img, uuid: i.uuid, available, max, selected, valueCP,
-            price: breakdownCopper(valueCP)
-          };
-        });
-      const suppliedLineCP = (minValueCP != null)
-        ? Math.min(suppliedUnits, needed) * minValueCP
-        : candidates.reduce((sum, c) => sum + (c.selected * c.valueCP), 0);
-      const unitPrice = resolveMaterialPrice(entry, item);
-      const unitCP = unitPrice ? toCopper(unitPrice.value, unitPrice.denomination) : 0;
-      const missingUnits = Math.max(0, needed - suppliedUnits);
-      const replaceable = entry.required && recipe.allowGold && (unitCP > 0) && (missingUnits > 0);
-      const replacedCP = (replaceable && this.#paid.has("required")) ? missingUnits * unitCP : 0;
-      const subtypeLabel = entry.criteria?.subtype
-        ? subtypeOptions([entry.criteria.type]).find(o => o.value === entry.criteria.subtype)?.label
-        : null;
-      const name = isRule
-        ? (subtypeLabel ?? _loc(`TYPES.Item.${entry.criteria.type}Pl`))
-        : (item?.name || entry.identifier || entry.uuid);
-      return {
-        name, img: item?.img, uuid: item?.uuid ?? null, criteria: isRule ? entry.criteria : null, candidates, index,
-        required: entry.required, quantity: needed, suppliedUnits,
-        availableUnits: candidates.reduce((sum, c) => sum + c.available, 0), suppliedLineCP,
-        slotMet: suppliedUnits >= needed, unitCP, replaceable, replacedCP,
-        priceOverride: (entry.value?.value != null) ? entry.value : null
-      };
-    }).filter(Boolean);
-    const currencyLines = materialsResolved.flatMap(({ entry }, index) => {
-      if ( !entry.currency ) return [];
-      const costCP = toCopper(entry.value.value ?? 0, entry.value.denomination) * count;
-      return [{
-        currency: true, index, required: entry.required, costCP, price: breakdownCopper(costCP),
-        paid: entry.required || this.#paid.has(String(index))
-      }];
-    });
-    const currencyCP = currencyLines.filter(l => l.paid).reduce((sum, l) => sum + l.costCP, 0);
-    const replacedCP = fixedLines.reduce((sum, l) => sum + l.replacedCP, 0);
-    const replaceableCP = fixedLines.reduce((sum, l) => {
-      return sum + (l.replaceable ? (l.quantity - l.suppliedUnits) * l.unitCP : 0);
-    }, 0);
-    const baseCP = fixedLines.reduce((sum, l) => sum + l.suppliedLineCP, 0)
-      + freeformItems.reduce((sum, item) => sum + materialValueCP(item, bundleSizes.get(item.id)), 0)
-      + replacedCP + currencyCP;
     const thresholdCP = recipe.craftThreshold(craftCost, targetItem) * count;
-    const listedCP = fixedLines.reduce((sum, l) => sum + (l.unitCP * l.quantity), 0)
-      + currencyLines.reduce((sum, l) => sum + l.costCP, 0);
-    const shortfallCP = recipe.ignoreCraftValue ? 0 : Math.max(0, thresholdCP - baseCP);
-    const goldValueOffered = (shortfallCP > 0) && (thresholdCP > listedCP);
-    const dynamicCP = (goldValueOffered && this.#paid.has("value")) ? shortfallCP : 0;
-    const suppliedCP = baseCP + dynamicCP;
-    const materialsMet = recipe.ignoreCraftValue || (suppliedCP >= thresholdCP);
-    const requiredMet = fixedLines.every(l => !l.required || l.slotMet || (l.replacedCP > 0));
-
-    const goldCP = replacedCP + currencyCP + dynamicCP;
-    const goldInsufficient = !!actor && (goldCP > 0) && !canAffordCP(actor, goldCP);
+    const stock = recipe.allocateStock(
+      await recipe.checkStock(actor, freeformItems), { count, quantities: this.#materialQuantities }
+    );
+    const {
+      fixedLines, currencyLines, suppliedCP, shortfallCP, materialsMet, requiredMet, goldCP, goldInsufficient,
+      replaceableCP, goldValueOffered
+    } = recipe.checkGold(actor, stock, { count, thresholdCP, paid: this.#paid });
 
     const { toolStatuses, skillStatuses, eligible } = recipe.checkProficiency(
       actor, { workshopClaimed: this.#workshopClaimed }
@@ -702,29 +619,42 @@ function buildMaterialSections(state) {
 function buildMaterialCard(line) {
   if ( line.currency ) {
     return {
-      index: line.index, img: RecipeMaterial.CURRENCY_ICON, name: _loc("DND5E.Currency"), price: line.price,
+      index: line.index, img: RecipeMaterial.CURRENCY_ICON, name: _loc("DND5E.Currency"),
+      price: breakdownCopper(line.costCP),
       subtitle: line.required ? _loc("SIMPLE_SHOP_CRAFT_5E.GoldPaid") : null,
       payField: line.required ? null : { name: `pay.${line.index}`, checked: line.paid }
     };
   }
+  const { entry, item } = line;
+  const criteria = entry.criteria?.type ? entry.criteria : null;
+  const subtypeLabel = criteria?.subtype
+    ? subtypeOptions([criteria.type]).find(o => o.value === criteria.subtype)?.label
+    : null;
+  const candidates = line.candidates.map(({ item: stack, ...c }) => ({
+    ...c, id: stack.id, name: stack.name, img: stack.img, uuid: stack.uuid, price: breakdownCopper(c.valueCP)
+  }));
+  const availableUnits = candidates.reduce((sum, c) => sum + c.available, 0);
   let subtitle = null;
   if ( line.replacedCP > 0 ) subtitle = _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.ReplacedByGold");
-  else if ( line.criteria ) {
-    subtitle = _loc(line.candidates.length
+  else if ( criteria ) {
+    subtitle = _loc(candidates.length
       ? "SIMPLE_SHOP_CRAFT_5E.MaterialRule" : "SIMPLE_SHOP_CRAFT_5E.CraftStart.MaterialMissing");
-  } else if ( line.availableUnits < line.quantity ) {
-    subtitle = line.availableUnits > 0
-      ? _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.MaterialInsufficient", { owned: line.availableUnits, required: line.quantity })
+  } else if ( availableUnits < line.quantity ) {
+    subtitle = availableUnits > 0
+      ? _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.MaterialInsufficient", { owned: availableUnits, required: line.quantity })
       : _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.MaterialMissing");
   }
-  const many = line.candidates.length > 1;
-  const stacks = many ? line.candidates.filter((c, i) => (i < VISIBLE_STACKS) || (c.selected > 0)) : [];
+  const many = candidates.length > 1;
+  const stacks = many ? candidates.filter((c, i) => (i < VISIBLE_STACKS) || (c.selected > 0)) : [];
   return {
-    index: line.index, img: line.criteria ? "systems/dnd5e/icons/svg/item-choice.svg" : line.img,
-    name: line.name, uuid: line.uuid, price: line.priceOverride ? [line.priceOverride] : null, subtitle,
+    index: line.index, img: criteria ? "systems/dnd5e/icons/svg/item-choice.svg" : item?.img,
+    name: criteria
+      ? (subtypeLabel ?? _loc(`TYPES.Item.${criteria.type}Pl`))
+      : (item?.name || entry.identifier || entry.uuid),
+    uuid: item?.uuid ?? null, price: (entry.value?.value != null) ? [entry.value] : null, subtitle,
     quantityLabel: `${line.suppliedUnits}/${line.quantity}`,
-    stepper: (line.candidates.length === 1) ? line.candidates[0] : null,
-    stacks, moreStacks: many ? line.candidates.filter(c => !stacks.includes(c)) : []
+    stepper: (candidates.length === 1) ? candidates[0] : null,
+    stacks, moreStacks: many ? candidates.filter(c => !stacks.includes(c)) : []
   };
 }
 
@@ -744,16 +674,3 @@ function startBlocker(state) {
   return _loc("SIMPLE_SHOP_CRAFT_5E.ShopCart.InsufficientFunds");
 }
 
-/* -------------------------------------------- */
-
-/**
- * Resolve an owned item's contributed value in copper, per unit — via its own price or the rarity-based
- * fallback, divided by its bundle size (e.g. a stack of 20 arrows priced as a whole).
- * @param {Item5e} item
- * @param {number} [bundleSize]  Size of the bundle of the item, from `resolveBundleSizes`.
- * @returns {number}
- */
-function materialValueCP(item, bundleSize) {
-  const price = resolveUnitPrice(item, { bundleSize });
-  return price ? toCopper(price.value, price.denomination) : 0;
-}
