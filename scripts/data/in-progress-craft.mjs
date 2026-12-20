@@ -165,6 +165,7 @@ export class InProgressCraft extends foundry.abstract.DataModel {
 
     const craft = new InProgressCraft(flag);
     const assistants = assistantUuids.map(uuid => fromUuidSync(uuid));
+    if ( assistants.some(actor => !actor) ) return false;
     const eligible = assistants.every(actor => {
       if ( !recipe.checkProficiency(actor, { workshopClaimed: true }).eligible ) return false;
       return roundToMinute(hours) <= roundToMinute(craft.#remainingBudget(actor).remainingToday);

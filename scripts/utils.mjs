@@ -483,6 +483,18 @@ export function itemRarity(item) {
 /* -------------------------------------------- */
 
 /**
+ * Localized name of a rarity.
+ * @param {string} rarity  Rarity key, or `""` for mundane items.
+ * @returns {string}
+ */
+export function rarityLabel(rarity) {
+  return rarity ? CONFIG.DND5E.itemRarity[rarity].capitalize()
+    : _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.GenerateItemMundane");
+}
+
+/* -------------------------------------------- */
+
+/**
  * Mark the source data of an activity, effect, or item as dependent on an active effect. A dependent is
  * suppressed while that effect is inactive and removed together with it.
  * @param {object} data     Source data of the dependent document.
@@ -1125,24 +1137,6 @@ export function applyLoadingTooltip(el) {
   el.dataset.tooltipHtml = game.dnd5e.utils.loadingTooltip({ uuid });
   el.dataset.tooltipClass = "dnd5e2 dnd5e-tooltip item-tooltip document-tooltip";
   el.dataset.tooltipDirection ??= "LEFT";
-}
-
-/* -------------------------------------------- */
-
-/**
- * Turn the hints of the form groups within an element into help icons on the label of their group.
- * @see dnd5e — BaseApplication5e#_onRender()
- * @param {HTMLElement} element
- */
-export function applyHintIcons(element) {
-  element.querySelectorAll(".form-group > p.hint:not(.warning, .error)").forEach(hint => {
-    const label = hint.parentElement.querySelector(":scope > label");
-    if ( !label ) return;
-    hint.ariaLabel = hint.innerText;
-    hint.dataset.tooltip = hint.innerHTML;
-    hint.innerHTML = "";
-    label.insertAdjacentElement("beforeend", hint);
-  });
 }
 
 /* -------------------------------------------- */

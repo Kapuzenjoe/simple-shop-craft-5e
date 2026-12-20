@@ -1,0 +1,23 @@
+<section class="tab active config-content">
+    <fieldset>
+        <legend>
+            {{ localize "DND5E.Materials" }}
+            <button type="button" class="unbutton control-button" data-action="browse"
+                    data-tooltip aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopEditor.FromCompendium' }}">
+                <i class="fas fa-plus" inert></i>
+            </button>
+            <button type="button" class="unbutton control-button" data-action="addRule"
+                    data-tooltip aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.MaterialRule' }}">
+                <i class="fas fa-filter" inert></i>
+            </button>
+            <button type="button" class="unbutton control-button" data-action="addCurrency"
+                    data-tooltip aria-label="{{ localize 'DND5E.Currency' }}">
+                <i class="fas fa-coins" inert></i>
+            </button>
+        </legend>
+        {{> "modules/simple-shop-craft-5e/templates/shared/item-table.hbs" table }}
+        <div class="drop-area" data-drop-area>
+            <p class="hint">{{{ localize "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.OptionsHint" }}}</p>
+        </div>
+    </fieldset>
+</section>

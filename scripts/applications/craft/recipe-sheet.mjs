@@ -1,17 +1,15 @@
 import { PROFICIENCY_MODES, SPELL_SCROLL_SOURCES, UNLOCK_MODES } from "../../config.mjs";
 import { EnchantedItemBlueprint } from "../../data/enchanted-item-blueprint.mjs";
-import { Recipe, RecipeMaterial } from "../../data/recipe-data.mjs";
+import { Recipe } from "../../data/recipe-data.mjs";
 import { ShopItemEntry } from "../../data/shop-data.mjs";
 import { SpellScrollBlueprint } from "../../data/spell-scroll-blueprint.mjs";
 import {
-  applyDropArea, applyHintIcons, applyLoadingTooltip, breakdownCopper, currencyRows,
-  currencyValueField, getCraftingTools, goldPoolCurrencies, identifierWarning, itemRef, itemRefKey, matchIdentifier,
-  openItemSheet, recipeCraftCost, resolveBundleSize, resolveEntries, resolveMaterialPrice, subtypeOptions, toCopper
+  applyDropArea, applyLoadingTooltip, breakdownCopper, currencyRows, getCraftingTools,
+  goldPoolCurrencies, identifierWarning, itemRef, itemRefKey, openItemSheet, recipeCraftCost, resolveBundleSize,
+  resolveEntries, toCopper
 } from "../../utils.mjs";
-import AddEntryDialog from "../shops/add-entry-dialog.mjs";
 import ConfigureTemplatesDialog from "../shops/configure-templates-dialog.mjs";
-import BaseShopConfig from "../shops/shop-config/base-shop-config.mjs";
-import MaterialCriteriaDialog from "./material-criteria-dialog.mjs";
+import MaterialDialog, { describeOption } from "./material-dialog.mjs";
 
 const { Application5e } = game.dnd5e.applications.api;
 
@@ -42,8 +40,7 @@ export default class RecipeSheet extends Application5e {
       addMaterial: RecipeSheet.#addMaterial,
       editTargetItem: RecipeSheet.#editTargetItem,
       openItemSheet: RecipeSheet.#openItemSheet,
-      removeTargetItem: RecipeSheet.#removeTargetItem,
-      stepMaterialQuantity: RecipeSheet.#stepMaterialQuantity
+      removeTargetItem: RecipeSheet.#removeTargetItem
     },
     recipeId: null
   };
@@ -103,6 +100,14 @@ export default class RecipeSheet extends Application5e {
   /* -------------------------------------------- */
 
   /**
+   * Dialogs editing a material, of which each material has one at most, by the index of the material.
+   * @type {Map<number, MaterialDialog>}
+   */
+  #materialDialogs = new Map();
+
+  /* -------------------------------------------- */
+
+  /**
    * Can the current user edit this recipe at all? GM-only.
    * @type {boolean}
    */
@@ -150,89 +155,35 @@ export default class RecipeSheet extends Application5e {
     if ( context.craftCost ) {
       for ( const part of breakdownCopper(toCopper(context.craftCost.gold, "gp")) ) craftCostBreakdown[part.denomination] = part.value;
     }
-    const thresholdCP = recipe.craftThreshold(context.craftCost, targetResolved.item);
     const durationScale = recipe.targetQuantity / resolveBundleSize(targetResolved.item);
 
-    const materialsResolved = await resolveEntries(recipe.materials);
-    const materialRows = materialsResolved.map((r, index) => ({ ...r, index })).map(r => {
-      const shared = {
-        index: r.index, required: r.entry.required,
-        showQuantity: true, quantity: r.entry.quantity, quantityLabel: r.entry.quantity,
-        uuid: r.item?.uuid ?? null
-      };
-      const itemPrice = resolveMaterialPrice(r.entry, r.item);
-      const price = (itemPrice?.value != null) ? [itemPrice] : null;
-      const valueCP = (itemPrice?.value != null) ? toCopper(itemPrice.value, itemPrice.denomination) : 0;
-      if ( r.entry.currency ) {
+    const resolved = await resolveEntries(recipe.materials.flatMap(m => m.options));
+    let offset = 0;
+    context.materialRows = recipe.materials.map((material, index) => {
+      const options = material.options.map((option, i) => ({
+        ...describeOption(option, resolved[offset + i].item, { ignoreCraftValue: recipe.ignoreCraftValue }),
+        quantity: option.quantity
+      }));
+      offset += options.length;
+      const [first, ...others] = options;
+      if ( !first ) {
         return {
-          ...shared, img: RecipeMaterial.CURRENCY_ICON, name: _loc("DND5E.Currency"), price, valueCP, showQuantity: false
+          index, img: "icons/svg/hazard.svg", name: _loc("SIMPLE_SHOP_CRAFT_5E.Unknown"),
+          warning: true, warningTooltip: _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.ChoiceEmpty")
         };
       }
-      if ( r.entry.criteria?.type ) {
-        const subtypeLabel = r.entry.criteria.subtype
-          ? subtypeOptions([r.entry.criteria.type]).find(o => o.value === r.entry.criteria.subtype)?.label
-          : null;
-        const name = subtypeLabel ?? _loc(`TYPES.Item.${r.entry.criteria.type}Pl`);
-        return {
-          ...shared, img: "systems/dnd5e/icons/svg/item-choice.svg", name, price, valueCP,
-          subtitle: _loc("SIMPLE_SHOP_CRAFT_5E.MaterialRule")
-        };
-      }
-      if ( !r.item ) {
-        return {
-          ...shared, img: "icons/svg/hazard.svg",
-          name: r.entry.identifier || r.entry.uuid || _loc("SIMPLE_SHOP_CRAFT_5E.Unknown"),
-          subtitle: r.entry.identifier || null, price: null, valueCP: 0,
-          warning: true, warningTooltip: _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.UnresolvedWarning")
-        };
-      }
-      const warningTooltip = identifierWarning(r, {
-        missing: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.NoIdentifierWarning",
-        shared: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.SharedIdentifierWarning"
-      });
       return {
-        ...shared, img: r.item.img, name: r.item.name, uuid: r.item.uuid,
-        subtitle: matchIdentifier(r.entry, r.item) || null, price, valueCP, warning: !!warningTooltip, warningTooltip,
-        info: r.entry.identifierOverride
-          ? _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.IdentifierOverrideInfo", { identifier: r.entry.identifierOverride })
-          : null
+        ...first, index,
+        subtitle: [(first.quantity > 1) ? `×${first.quantity}` : null, first.subtitle].filterJoin(" · "),
+        info: others.length
+          ? _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.OtherOptions", { options: others.map(o => o.name).join(", ") })
+          : null,
+        warning: options.some(o => o.warning), warningTooltip: options.find(o => o.warning)?.warningTooltip
       };
     });
-    const requiredSumCP = materialRows.filter(r => r.required)
-      .reduce((sum, r) => sum + ((r.valueCP ?? 0) * r.quantity), 0);
-    const openValueCP = Math.max(0, thresholdCP - requiredSumCP);
-    const supplementsCP = materialRows.filter(r => !r.required)
-      .reduce((sum, r) => sum + ((r.valueCP ?? 0) * r.quantity), 0);
-    const missingValueCP = Math.max(0, openValueCP - supplementsCP);
-    const valueRow = (!recipe.ignoreCraftValue && missingValueCP) ? {
-      virtual: true, img: RecipeMaterial.CURRENCY_ICON, name: _loc("DND5E.CurrencyGP"),
-      price: breakdownCopper(missingValueCP), info: _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialGoldAuto")
-    } : null;
-    context.materialSections = [
-      {
-        required: true,
-        label: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialsRequired",
-        hint: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialsRequiredHint",
-        fields: [
-          { field: fields.allowGold, name: "allowGold", value: recipe.allowGold }
-        ]
-      },
-      {
-        required: false,
-        label: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialsSupplements",
-        hint: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialsSupplementsHint",
-        valueRow,
-        fields: [
-          {
-            field: fields.allowFreeformMaterials, name: "allowFreeformMaterials",
-            value: recipe.allowFreeformMaterials
-          }
-        ]
-      }
-    ].map(section => ({
-      ...section,
-      rows: materialRows.filter(r => r.required === section.required)
-    }));
+    context.freeformFields = [
+      { field: fields.allowFreeformMaterials, name: "allowFreeformMaterials", value: recipe.allowFreeformMaterials }
+    ];
 
     context.targetItemUuidField = [
       { field: fields.targetItem.fields.uuid, name: "targetItem.uuid", value: recipe.targetItem.uuid }
@@ -335,7 +286,6 @@ export default class RecipeSheet extends Application5e {
     });
 
     this.element.querySelectorAll(".item-tooltip[data-uuid]").forEach(applyLoadingTooltip);
-    applyHintIcons(this.element);
   }
 
   /* -------------------------------------------- */
@@ -343,97 +293,29 @@ export default class RecipeSheet extends Application5e {
   /* -------------------------------------------- */
 
   /**
-   * Handle opening the dialog to choose how to add a material.
+   * Handle adding an empty material and opening the dialog to edit it.
    * @this {RecipeSheet}
-   * @param {Event} event         Triggering click event.
-   * @param {HTMLElement} target  Button that was clicked.
    * @returns {Promise<void>}
    */
-  static async #addMaterial(event, target) {
-    const required = target.dataset.required === "true";
-    new AddEntryDialog({
-      window: { title: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.AddMaterial" }, isService: true,
-      methods: [
-        ...AddEntryDialog.defaultMethods,
-        { value: "rule", icon: "fa-solid fa-filter", label: _loc("SIMPLE_SHOP_CRAFT_5E.MaterialRule") },
-        { value: "currency", icon: "fa-solid fa-coins", label: _loc("DND5E.Currency") }
-      ],
-      onSubmit: async (method, uuid) => {
-        if ( method === "rule" ) return this.#addMaterialRule(required);
-        if ( method === "currency" ) return this.#addMaterialCurrency(required);
-        if ( method === "uuid" ) return this.#addMaterialEntries([uuid], required);
-        const selection = await game.dnd5e.applications.CompendiumBrowser.select({
-          tab: "physical", selection: { min: 1 }
-        });
-        if ( selection?.size ) await this.#addMaterialEntries(Array.from(selection), required);
-      }
-    }).render({ force: true });
+  static async #addMaterial() {
+    await Recipe.update(this.recipeId, ({ materials }) => ({
+      materials: [...materials.map(m => m.toObject()), { options: [] }]
+    }));
+    await this.#editMaterial(this.recipe.materials.length - 1);
   }
 
   /* -------------------------------------------- */
 
   /**
-   * Handle adding a type/subtype/value material rule.
-   * @param {boolean} required  Whether the new material is required.
+   * Open the dialog to edit a material. An open dialog of the material is brought to the front.
+   * @param {number} index  Index of the material.
    * @returns {Promise<void>}
    */
-  async #addMaterialRule(required) {
-    await new MaterialCriteriaDialog({
-      onSubmit: async ({ type, subtype, value }) => {
-        const materials = [
-          ...this.recipe.materials.map(m => m.toObject()), { criteria: { type, subtype }, value, required }
-        ];
-        await Recipe.update(this.recipeId, { materials });
-      }
-    }).render({ force: true });
-  }
-
-  /* -------------------------------------------- */
-
-  /**
-   * Handle adding a currency material, then opening its amount for editing.
-   * @param {boolean} required  Whether the new material is required.
-   * @returns {Promise<void>}
-   */
-  async #addMaterialCurrency(required) {
-    const index = this.recipe.materials.length;
-    const materials = [
-      ...this.recipe.materials.map(m => m.toObject()),
-      { currency: true, required, value: { value: 1, denomination: CONFIG.DND5E.defaultCurrency } }
-    ];
-    await Recipe.update(this.recipeId, { materials });
-    await this.#editMaterialValue(index);
-  }
-
-  /* -------------------------------------------- */
-
-  /**
-   * Handle moving a material between the required materials and the supplements.
-   * @param {HTMLElement} target  Row element the context menu was triggered for.
-   * @returns {Promise<void>}
-   */
-  async #toggleMaterialRequired(target) {
-    const index = Number(target.dataset.index);
-    const materials = this.recipe.materials.map((m, i) => (i === index)
-      ? { ...m.toObject(), required: !m.required } : m.toObject());
-    await Recipe.update(this.recipeId, { materials });
-  }
-
-  /* -------------------------------------------- */
-
-  /**
-   * Handle adjusting the number of matching units required for a material slot.
-   * @this {RecipeSheet}
-   * @param {Event} event         Triggering click event.
-   * @param {HTMLElement} target  Button that was clicked.
-   * @returns {Promise<void>}
-   */
-  static async #stepMaterialQuantity(event, target) {
-    const index = Number(target.dataset.index);
-    const step = Number(target.dataset.step);
-    const materials = this.recipe.materials.map((m, i) => (i === index)
-      ? { ...m.toObject(), quantity: Math.max(1, m.quantity + step) } : m.toObject());
-    await Recipe.update(this.recipeId, { materials });
+  async #editMaterial(index) {
+    if ( this.#materialDialogs.get(index)?.rendered ) return this.#materialDialogs.get(index).bringToFront();
+    const dialog = new MaterialDialog({ recipeId: this.recipeId, index });
+    this.#materialDialogs.set(index, dialog);
+    await dialog.render({ force: true });
   }
 
   /* -------------------------------------------- */
@@ -536,30 +418,9 @@ export default class RecipeSheet extends Application5e {
   _getMaterialContextOptions() {
     return [
       {
-        label: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.ChangeValue",
-        icon: '<i class="fas fa-coins" inert></i>',
-        onClick: (event, target) => this.#editMaterialValue(Number(target.dataset.index))
-      },
-      {
-        label: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.ChangeIdentifier",
-        icon: '<i class="fas fa-fingerprint" inert></i>',
-        visible: target => {
-          const entry = this.recipe.materials[Number(target.dataset.index)];
-          return !entry?.criteria?.type && !entry?.currency;
-        },
-        onClick: (event, target) => this.#editMaterialIdentifier(target)
-      },
-      {
-        label: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialMoveToRequired",
-        icon: '<i class="fas fa-arrow-up" inert></i>',
-        visible: target => !this.recipe.materials[Number(target.dataset.index)]?.required,
-        onClick: (event, target) => this.#toggleMaterialRequired(target)
-      },
-      {
-        label: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialMoveToSupplements",
-        icon: '<i class="fas fa-arrow-down" inert></i>',
-        visible: target => !!this.recipe.materials[Number(target.dataset.index)]?.required,
-        onClick: (event, target) => this.#toggleMaterialRequired(target)
+        label: "DND5E.ContextMenuActionEdit",
+        icon: '<i class="fas fa-pen-to-square" inert></i>',
+        onClick: (event, target) => this.#editMaterial(Number(target.dataset.index))
       },
       {
         label: "SIMPLE_SHOP_CRAFT_5E.RemoveMaterial",
@@ -572,85 +433,19 @@ export default class RecipeSheet extends Application5e {
   /* -------------------------------------------- */
 
   /**
-   * Handle editing a material's crafting-value override, or the amount of a currency material.
-   * @param {number} index  Index of the material.
-   * @returns {Promise<void>}
-   */
-  async #editMaterialValue(index) {
-    const entry = this.recipe.materials[index];
-
-    const dialog = new BaseShopConfig({
-      window: { title: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.ChangeValue" },
-      fields: [
-        currencyValueField({
-          label: _loc(entry.currency ? "DND5E.Amount" : "DND5E.Price"),
-          hint: entry.currency ? undefined : _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialValueHint"),
-          field: RecipeMaterial.schema.fields.value, valueName: "value", value: entry.value?.value,
-          denominationName: "denomination", denomination: entry.value?.denomination ?? CONFIG.DND5E.defaultCurrency
-        })
-      ],
-      form: {
-        handler: async (event, form, formData) => {
-          const data = foundry.utils.expandObject(formData.object);
-          const materials = this.recipe.materials.map((m, i) => (i !== index) ? m.toObject() : {
-            ...m.toObject(),
-            value: { value: data.value ?? null, denomination: data.denomination }
-          });
-          await Recipe.update(this.recipeId, { materials });
-        }
-      }
-    });
-    await dialog.render({ force: true });
-  }
-
-  /* -------------------------------------------- */
-
-  /**
-   * Handle overriding the identifier of a fixed material. The material keeps referencing its item.
-   * @param {HTMLElement} target  Row element the context menu was triggered for.
-   * @returns {Promise<void>}
-   */
-  async #editMaterialIdentifier(target) {
-    const index = Number(target.dataset.index);
-    const entry = this.recipe.materials[index];
-    const [{ item }] = await resolveEntries([entry]);
-    if ( !item ) {
-      ui.notifications.warn("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.UnresolvedWarning", { localize: true });
-      return;
-    }
-
-    const dialog = new BaseShopConfig({
-      window: { title: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.ChangeIdentifier" },
-      fields: [
-        {
-          field: RecipeMaterial.schema.fields.identifierOverride, name: "identifierOverride",
-          value: entry.identifierOverride,
-          placeholder: item.system.identifier, label: _loc("DND5E.Identifier"),
-          hint: _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.ChangeIdentifierHint")
-        }
-      ],
-      form: {
-        handler: async (event, form, formData) => {
-          const data = foundry.utils.expandObject(formData.object);
-          const identifierOverride = game.dnd5e.utils.formatIdentifier(data.identifierOverride ?? "");
-          const materials = this.recipe.materials.map((m, i) => (i !== index)
-            ? m.toObject() : { ...m.toObject(), uuid: item.uuid, identifierOverride });
-          await Recipe.update(this.recipeId, { materials });
-        }
-      }
-    });
-    await dialog.render({ force: true });
-  }
-
-  /* -------------------------------------------- */
-
-  /**
    * Handle removing a material.
    * @param {HTMLElement} target  Row element the context menu was triggered for.
    * @returns {Promise<void>}
    */
   async #removeMaterial(target) {
     const index = Number(target.dataset.index);
+    await this.#materialDialogs.get(index)?.close();
+    this.#materialDialogs.delete(index);
+    this.#materialDialogs = new Map(Array.from(this.#materialDialogs, ([key, dialog]) => {
+      if ( key < index ) return [key, dialog];
+      dialog.options.index = key - 1;
+      return [key - 1, dialog];
+    }));
     const materials = this.recipe.materials.filter((m, i) => i !== index).map(m => m.toObject());
     await Recipe.update(this.recipeId, { materials });
   }
@@ -672,44 +467,35 @@ export default class RecipeSheet extends Application5e {
 
   /**
    * Add items to the recipe as materials, skipping the ones the recipe already uses.
-   * @param {string[]} uuids    UUIDs of the items to add.
-   * @param {boolean} required  Whether the new materials are required.
+   * @param {string[]} uuids  UUIDs of the items to add.
    * @returns {Promise<void>}
    */
-  async #addMaterialEntries(uuids, required) {
+  async #addMaterialEntries(uuids) {
     const resolved = await resolveEntries(uuids.map(uuid => ({ uuid })), { inventoryOnly: true });
-    const existingKeys = await this.#materialKeys();
-    const newEntries = resolved.filter(({ item }) => !existingKeys.has(itemRefKey(itemRef(item), item)))
-      .map(({ item }) => ({ ...itemRef(item), required }));
-    if ( !newEntries.length ) return;
-    await Recipe.update(this.recipeId, { materials: [...this.recipe.materials.map(m => m.toObject()), ...newEntries] });
+    if ( !resolved.length ) return;
+    const existing = await resolveEntries(this.recipe.materials.flatMap(m => m.options));
+    const keys = new Set(existing.map(({ entry, item }) => itemRefKey(entry, item)));
+    const materials = [
+      ...this.recipe.materials.map(m => m.toObject()),
+      ...resolved.filter(({ item }) => !keys.has(itemRefKey(itemRef(item), item)))
+        .map(({ item }) => ({ options: [itemRef(item)] }))
+    ];
+    await Recipe.update(this.recipeId, { materials });
   }
 
   /* -------------------------------------------- */
 
   /**
-   * Get the keys of the materials in the recipe.
-   * @returns {Promise<Set<string>>}
-   */
-  async #materialKeys() {
-    const resolved = await resolveEntries(this.recipe.materials);
-    return new Set(resolved.map(({ entry, item }) => itemRefKey(entry, item)));
-  }
-
-  /* -------------------------------------------- */
-
-  /**
-   * Handle dropping an item onto the section of the required materials or the alternatives.
+   * Handle dropping an item onto the materials.
    * @param {DragEvent} event
    * @returns {Promise<void>}
    */
   async #onDropItem(event) {
     event.preventDefault();
     event.currentTarget.classList.remove("is-dragover");
-    const required = event.currentTarget.dataset.required === "true";
     const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
     if ( (data?.type !== "Item") || !data.uuid ) return;
-    await this.#addMaterialEntries([data.uuid], required);
+    await this.#addMaterialEntries([data.uuid]);
   }
 }
 

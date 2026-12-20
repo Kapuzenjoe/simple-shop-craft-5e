@@ -162,7 +162,7 @@ export class EnchantedItemBlueprint extends foundry.abstract.DataModel {
   /**
    * Do the identifier and type of this item allow it to be a template for an enchantment? A base item without a
    * type is hidden in the item sheet and ignored. Its enchantment profiles are not checked.
-   * @param {Item5e|object} item  An item or compendium index entry.
+   * @param {Item5e|object} item  An item or compendium index entry, which has no description to check.
    * @returns {boolean}
    */
   static isTemplateCandidate(item) {

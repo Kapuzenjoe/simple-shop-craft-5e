@@ -1,7 +1,7 @@
 import { CRAFTING_TOOLS, PROFICIENCY_MODES, SETTING_KEYS, SPELL_SCROLL_SOURCES, UNLOCK_MODES } from "../config.mjs";
 import {
-  bulkFromUuid, canAffordCP, getCraftingTools, getStarterUuids, itemRef, matchIdentifier, resolveBundleSize,
-  resolveBundleSizes, resolveEntries, resolveMaterialPrice, resolveUnitPrice, toCopper
+  bulkFromUuid, canAffordCP, getCraftingTools, getStarterUuids, itemRarity, itemRef, matchIdentifier,
+  resolveBundleSize, resolveBundleSizes, resolveEntries, resolveUnitPrice, toCopper
 } from "../utils.mjs";
 import { EnchantedItemBlueprint } from "./enchanted-item-blueprint.mjs";
 import SettingCollectionMixin from "./setting-collection-mixin.mjs";
@@ -18,14 +18,14 @@ const {
  */
 
 /**
- * A data model that represents a single required material for a recipe.
+ * A data model that represents a single material of a recipe: its options, of which one has to be supplied.
  * @extends {foundry.abstract.DataModel<RecipeMaterialData>}
  * @mixes RecipeMaterialData
  */
 export class RecipeMaterial extends foundry.abstract.DataModel {
 
   /**
-   * Icon used for currency materials.
+   * Icon used for currency options.
    * @type {string}
    */
   static CURRENCY_ICON = "icons/commodities/currency/coins-plain-stack-gold.webp";
@@ -35,34 +35,60 @@ export class RecipeMaterial extends foundry.abstract.DataModel {
   /** @override */
   static defineSchema() {
     return {
-      ...itemRefSchema(),
-      identifierOverride: new StringField({ blank: true }),
-      criteria: new SchemaField({
-        type: new StringField({ blank: true }),
-        subtype: new StringField({ blank: true })
-      }, { nullable: true, initial: null }),
-      required: new BooleanField({ initial: false }),
-      currency: new BooleanField({ initial: false }),
-      quantity: new NumberField({ initial: 1, integer: true, min: 1 }),
-      value: new SchemaField({
-        value: new NumberField({ initial: null, nullable: true, min: 0 }),
-        denomination: new StringField({ initial: () => CONFIG.DND5E.defaultCurrency })
-      })
+      options: new ArrayField(new SchemaField({
+        ...itemRefSchema(),
+        identifierOverride: new StringField({ blank: true }),
+        img: new FilePathField({ categories: ["IMAGE"], blank: true }),
+        criteria: new SchemaField({
+          type: new StringField({ blank: true }),
+          subtype: new StringField({ blank: true }),
+          rarities: new SetField(new StringField())
+        }, { nullable: true, initial: null }),
+        currency: new BooleanField({ initial: false }),
+        quantity: new NumberField({ initial: 1, integer: true, min: 1 }),
+        value: new SchemaField({
+          value: new NumberField({ initial: null, nullable: true, min: 0 }),
+          denomination: new StringField({ initial: () => CONFIG.DND5E.defaultCurrency })
+        })
+      }))
     };
   }
 
   /* -------------------------------------------- */
 
+  /** @inheritDoc */
+  static migrateData(source) {
+    source = super.migrateData(source);
+    RecipeMaterial.#migrateOptions(source);
+    return source;
+  }
+
+  /* -------------------------------------------- */
+
   /**
-   * Find the items of an actor that can supply this material.
+   * Migrate a material that is a single item or rule to its only option.
+   * @param {object} source  The candidate source data from which the model will be constructed.
+   */
+  static #migrateOptions(source) {
+    if ( ("options" in source) || !["identifier", "uuid", "criteria"].some(key => key in source) ) return;
+    const { identifier, uuid, identifierOverride, criteria, currency, quantity, value } = source;
+    source.options = [{ identifier, uuid, identifierOverride, criteria, currency, quantity, value }];
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Find the items of an actor that can supply an option of this material.
    * @param {Actor5e} actor
-   * @param {Item5e|object|null} item  The item this material resolves to.
+   * @param {object} option            An option of this material.
+   * @param {Item5e|object|null} item  The item the option resolves to.
    * @returns {Item5e[]}
    */
-  findItems(actor, item) {
-    const { type, subtype } = this.criteria ?? {};
-    if ( type ) return (actor.itemTypes[type] ?? []).filter(i => !subtype || (i.system.type?.value === subtype));
-    const identifier = matchIdentifier(this, item);
+  findItems(actor, option, item) {
+    const { type, subtype, rarities } = option.criteria ?? {};
+    if ( type ) return (actor.itemTypes[type] ?? []).filter(i => (!subtype || (i.system.type?.value === subtype))
+      && (!rarities.size || rarities.has(itemRarity(i))));
+    const identifier = matchIdentifier(option, item);
     return identifier ? Array.from(actor.identifiedItems.get(identifier, { type: item?.type }) ?? []) : [];
   }
 }
@@ -115,7 +141,6 @@ export class Recipe extends SettingCollectionMixin(foundry.abstract.DataModel, S
       targetQuantity: new NumberField({ initial: 1, integer: true, min: 1 }),
       materials: new ArrayField(new EmbeddedDataField(RecipeMaterial)),
       allowFreeformMaterials: new BooleanField({ initial: false }),
-      allowGold: new BooleanField({ initial: false }),
       ignoreCraftValue: new BooleanField({ initial: false }),
       unlockedFor: new SetField(new DocumentUUIDField({ type: "Actor" })),
       unlockMode: new StringField({ initial: "individual", choices: Object.keys(UNLOCK_MODES), required: true }),
@@ -282,25 +307,34 @@ export class Recipe extends SettingCollectionMixin(foundry.abstract.DataModel, S
   /* -------------------------------------------- */
 
   /**
-   * Find what an actor owns of this recipe's materials, with the crafting value of one unit of each item.
+   * Find what an actor owns of the options of this recipe's materials, with the crafting value of one unit of each
+   * item. Options that name nothing, such as a rule without an item type, are left out.
    * @param {Actor5e|null} actor
    * @param {Item5e[]} [freeformItems]  Further owned items offered as materials.
-   * @returns {Promise<{ lines: object[], freeform: object[] }>}  Per material the owned `stacks`, which for a rule
+   * @returns {Promise<{ lines: object[], freeform: object[] }>}  Per option the owned `stacks`, which for a rule
    *   are the items worth at least its value.
    */
   async checkStock(actor, freeformItems=[]) {
-    const materials = await resolveEntries(this.materials);
-    const found = materials.map(({ entry, item }) => (actor && !entry.currency) ? entry.findItems(actor, item) : []);
+    const lines = this.materials.flatMap((entry, index) => entry.options
+      .map((option, optionIndex) => ({ entry, index, option, optionIndex }))
+      .filter(({ option }) => option.currency || option.uuid || option.identifier || option.criteria?.type));
+    const resolved = await resolveEntries(lines.map(({ option }) => option));
+    const found = lines.map(({ entry, option }, i) => {
+      return (actor && !option.currency) ? entry.findItems(actor, option, resolved[i].item) : [];
+    });
     const bundleSizes = await resolveBundleSizes([...found.flat(), ...freeformItems]);
     const stackOf = item => {
       const price = resolveUnitPrice(item, { bundleSize: bundleSizes.get(item.id) });
       return { item, quantity: item.system.quantity, valueCP: price ? toCopper(price.value, price.denomination) : 0 };
     };
     return {
-      lines: materials.map(({ entry, item }, index) => {
-        const minCP = (entry.criteria?.type && (entry.value?.value != null))
-          ? toCopper(entry.value.value, entry.value.denomination) : 0;
-        return { index, entry, item, stacks: found[index].map(stackOf).filter(stack => stack.valueCP >= minCP) };
+      lines: lines.map((line, i) => {
+        const { option } = line;
+        const minCP = (option.criteria?.type && (option.value.value != null))
+          ? toCopper(option.value.value, option.value.denomination) : 0;
+        return {
+          ...line, item: resolved[i].item, stacks: found[i].map(stackOf).filter(stack => stack.valueCP >= minCP)
+        };
       }),
       freeform: freeformItems.map(stackOf)
     };
@@ -309,29 +343,36 @@ export class Recipe extends SettingCollectionMixin(foundry.abstract.DataModel, S
   /* -------------------------------------------- */
 
   /**
-   * Choose which units of the owned stacks supply each material. A rule takes any number of units, other
-   * materials only as many as they need.
+   * Choose which units of the owned stacks supply each option. A rule without a value takes any number of units, as
+   * each counts by its price; other options only as many as they need. A material is supplied by one option only, the
+   * first with chosen units, and by none if it is paid in gold.
    * @param {{ lines: object[], freeform: object[] }} stock  Result of `checkStock`.
    * @param {object} [options]
    * @param {number} [options.count=1]                  Number of runs of the recipe.
-   * @param {Map<string, number>} [options.quantities]  Units chosen per stack, keyed `{index}:{itemId}`. Without it,
-   *   every unit that can be used is chosen.
-   * @returns {{ lines: object[], freeform: object[] }}  The stock, with `candidates` added to each material.
+   * @param {Map<string, number>} [options.quantities]  Units chosen per stack, keyed `{index}:{optionIndex}:{itemId}`.
+   *   Without it, every unit that can be used is chosen, in every option.
+   * @param {Set<string>} [options.paid]                Gold payments chosen, as for `checkGold`.
+   * @returns {{ lines: object[], freeform: object[] }}  The stock, with `candidates` added to each option.
    */
-  allocateStock(stock, { count=1, quantities=null }={}) {
+  allocateStock(stock, { count=1, quantities=null, paid=new Set() }={}) {
     const allocated = new Map(stock.freeform.map(({ item }) => [item.id, 1]));
+    const supplying = new Map();
     const lines = stock.lines.map(line => {
-      const limit = line.entry.criteria?.type ? Infinity : line.entry.quantity * count;
+      const { index, optionIndex, option } = line;
+      const limit = (option.criteria?.type && (option.value.value == null)) ? Infinity : option.quantity * count;
+      const blocked = !!quantities
+        && (paid.has(String(index)) || ((supplying.get(index) ?? optionIndex) !== optionIndex));
       let units = 0;
       const candidates = line.stacks.map(({ item, quantity, valueCP }) => {
         const available = Math.max(0, quantity - (allocated.get(item.id) ?? 0));
-        const max = Math.min(available, limit - units);
-        const requested = quantities ? (quantities.get(`${line.index}:${item.id}`) ?? 0) : Infinity;
+        const max = blocked ? 0 : Math.min(available, limit - units);
+        const requested = quantities ? (quantities.get(`${index}:${optionIndex}:${item.id}`) ?? 0) : Infinity;
         const selected = Math.min(requested, max);
         units += selected;
         allocated.set(item.id, (allocated.get(item.id) ?? 0) + selected);
         return { item, available, max, selected, valueCP };
       });
+      if ( units && !supplying.has(index) ) supplying.set(index, optionIndex);
       return { ...line, candidates };
     });
     return { ...stock, lines };
@@ -347,57 +388,47 @@ export class Recipe extends SettingCollectionMixin(foundry.abstract.DataModel, S
    * @param {object} options
    * @param {number} [options.count=1]  Number of runs of the recipe.
    * @param {number} options.thresholdCP  Material value required, in copper.
-   * @param {Set<string>} [options.paid]  Gold payments chosen: `"required"`, `"value"`, or a currency index. Without
-   *   it, gold is paid wherever the recipe allows it.
+   * @param {Set<string>} [options.paid]  Gold payments chosen: `"value"` or the index of a material to pay with its
+   *   currency option. Without it, gold fills the missing material value.
    * @returns {RecipeMaterialResult}
    */
-  checkGold(actor, { lines, freeform }, { count=1, thresholdCP, paid=new Set(["required", "value"]) }) {
-    const fixedLines = lines.filter(({ entry }) => !entry.currency).map(line => {
-      const { entry, item, candidates } = line;
-      const needed = entry.quantity * count;
-      const suppliedUnits = candidates.reduce((sum, c) => sum + c.selected, 0);
-      const suppliedLineCP = (entry.value?.value != null)
-        ? Math.min(suppliedUnits, needed) * toCopper(entry.value.value, entry.value.denomination)
-        : candidates.reduce((sum, c) => sum + (c.selected * c.valueCP), 0);
-      const unitPrice = resolveMaterialPrice(entry, item);
-      const unitCP = unitPrice ? toCopper(unitPrice.value, unitPrice.denomination) : 0;
-      const missingUnits = Math.max(0, needed - suppliedUnits);
-      const replaceable = entry.required && this.allowGold && (unitCP > 0) && (missingUnits > 0);
-      const replacedCP = (replaceable && paid.has("required")) ? missingUnits * unitCP : 0;
-      return {
-        ...line, required: entry.required, quantity: needed, suppliedUnits, slotMet: suppliedUnits >= needed,
-        suppliedLineCP, unitCP, replaceable, replacedCP
-      };
-    });
-    const currencyLines = lines.filter(({ entry }) => entry.currency).map(({ index, entry }) => {
-      const costCP = toCopper(entry.value.value ?? 0, entry.value.denomination) * count;
-      return {
-        currency: true, index, required: entry.required, costCP, paid: entry.required || paid.has(String(index))
-      };
-    });
-    const currencyCP = currencyLines.filter(l => l.paid).reduce((sum, l) => sum + l.costCP, 0);
-    const replacedCP = fixedLines.reduce((sum, l) => sum + l.replacedCP, 0);
-    const replaceableCP = fixedLines.reduce((sum, l) => {
-      return sum + (l.replaceable ? (l.quantity - l.suppliedUnits) * l.unitCP : 0);
-    }, 0);
-    const baseCP = fixedLines.reduce((sum, l) => sum + l.suppliedLineCP, 0)
-      + freeform.reduce((sum, stack) => sum + stack.valueCP, 0) + replacedCP + currencyCP;
-    const listedCP = fixedLines.reduce((sum, l) => sum + (l.unitCP * l.quantity), 0)
-      + currencyLines.reduce((sum, l) => sum + l.costCP, 0);
+  checkGold(actor, { lines, freeform }, { count=1, thresholdCP, paid=new Set(["value"]) }) {
+    const byIndex = new Map();
+    for ( const line of lines ) {
+      const { index, entry, option, candidates } = line;
+      const quantity = option.quantity * count;
+      const result = { ...line, quantity };
+      if ( option.currency ) {
+        result.costCP = toCopper(option.value.value ?? 0, option.value.denomination) * count;
+        result.paid = paid.has(String(index)) || (entry.options.length === 1);
+        result.met = result.paid;
+        result.supplyCP = result.paid ? result.costCP : 0;
+      } else {
+        result.suppliedUnits = candidates.reduce((sum, c) => sum + c.selected, 0);
+        result.met = result.suppliedUnits >= quantity;
+        result.supplyCP = (option.value.value != null)
+          ? Math.min(result.suppliedUnits, quantity) * toCopper(option.value.value, option.value.denomination)
+          : candidates.reduce((sum, c) => sum + (c.selected * c.valueCP), 0);
+      }
+      if ( !byIndex.has(index) ) byIndex.set(index, { index, entry, options: [] });
+      byIndex.get(index).options.push(result);
+    }
+    const cards = Array.from(byIndex.values()).map(card => ({
+      ...card, slotMet: card.options.some(o => o.met), supplyCP: Math.max(...card.options.map(o => o.supplyCP))
+    }));
+    const currencyCP = cards.flatMap(c => c.options).filter(o => o.paid).reduce((sum, o) => sum + o.costCP, 0);
+    const baseCP = cards.reduce((sum, c) => sum + c.supplyCP, 0)
+      + freeform.reduce((sum, stack) => sum + stack.valueCP, 0);
     const shortfallCP = this.ignoreCraftValue ? 0 : Math.max(0, thresholdCP - baseCP);
-    const goldValueOffered = (shortfallCP > 0) && (thresholdCP > listedCP);
-    const dynamicCP = (goldValueOffered && paid.has("value")) ? shortfallCP : 0;
+    const dynamicCP = paid.has("value") ? shortfallCP : 0;
     const suppliedCP = baseCP + dynamicCP;
     const materialsMet = this.ignoreCraftValue || (suppliedCP >= thresholdCP);
-    const requiredMet = fixedLines.every(l => !l.required || l.slotMet || (l.replacedCP > 0));
+    const requiredMet = cards.every(c => c.slotMet);
 
-    const goldCP = replacedCP + currencyCP + dynamicCP;
+    const goldCP = currencyCP + dynamicCP;
     const goldInsufficient = !!actor && (goldCP > 0) && !canAffordCP(actor, goldCP);
 
-    return {
-      fixedLines, currencyLines, suppliedCP, shortfallCP, materialsMet, requiredMet, goldCP, goldInsufficient,
-      replaceableCP, goldValueOffered
-    };
+    return { cards, suppliedCP, shortfallCP, materialsMet, requiredMet, goldCP, goldInsufficient };
   }
 
   /* -------------------------------------------- */
@@ -415,7 +446,8 @@ export class Recipe extends SettingCollectionMixin(foundry.abstract.DataModel, S
     const stock = this.allocateStock(await this.checkStock(actor));
     const met = ({ requiredMet, materialsMet, goldInsufficient }) => requiredMet && materialsMet && !goldInsufficient;
     const withoutGold = this.checkGold(actor, stock, { thresholdCP, paid: new Set() });
-    const withGold = this.checkGold(actor, stock, { thresholdCP });
+    const payable = this.materials.flatMap((m, i) => m.options.some(o => o.currency) ? [String(i)] : []);
+    const withGold = this.checkGold(actor, stock, { thresholdCP, paid: new Set(["value", ...payable]) });
 
     let status = "blocked";
     if ( eligible ) {

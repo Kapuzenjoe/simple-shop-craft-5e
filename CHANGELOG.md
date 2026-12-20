@@ -6,23 +6,27 @@
 - Added choosing the skills allowed for haggling and a fixed haggling DC per shop in the Vendor Settings.
 - Added a status for the recipes in the Craft tab: recipes the character can't craft are grayed out with the reasons, and recipes that need gold for missing materials are marked.
 - Added a toggle to the Craft tab to show only the recipes the character can craft.
-- Changed choosing the acting character for crafting from the Start Craft dialog to the Craft tab.
 - Changed the minimum supported dnd5e version from 5.3 to 6.1.
 - Changed the crafting cost of nonmagical items to follow dnd5e, which rounds the gold cost down.
-- Changed the hints below the fields of the recipe editor, the shop configuration and the item generator to be shown as a help icon next to the label.
 - Changed the Craft tab to show the required tools and skills in their own column and to hide the Unlocked and menu columns from players.
 - Fixed spells and other non-inventory items being accepted as recipe materials when dropped onto a recipe.
+- Fixed spells and other non-inventory items being accepted as freeform materials in the Start Craft dialog.
+- Fixed a crafting session with assistants being cancelled after charging hours to the assistants when one of them had been deleted.
+- Reworked the materials of a recipe:
+  - Added a quantity, a crafting value and an icon for every option of a material, and limiting a material rule to one or more rarities.
+  - Added editing a material from the menu of its card, in one dialog for its items, rules and currency.
+  - Changed the materials of a recipe to be shown as cards. A card can offer several items, rules and currency amounts, and any one of them meets it, so "2 leather, or 1 fur, or 10 GP" is one card.
+  - Changed all materials of a recipe to be required. A currency option on a card now lets gold replace a material, so a separate optional state is no longer needed.
+  - Changed Ignore Crafting Value to Disable Material Value. If it is off, the materials must reach the material value and gold fills what they lack. If it is on, only the materials count.
 - Reworked the Start Craft dialog and the recipe editor:
-  - Added the recipe option "Allow Gold for Required", which lets players pay for missing required materials with gold.
-  - Added currency as a material of a recipe, either required or as a supplement.
-  - Changed the materials of a recipe to be split into required materials and supplements, shown as cards.
   - Changed the recipe editor to be split into the tabs Recipe and Materials.
   - Changed the recipe editor to show the material value in its own section.
-  - Changed the missing material value of a recipe to be shown as a gold card in the supplements when nothing else can cover it.
-  - Changed the Start Craft dialog to list the required materials and the supplements as cards in separate sections.
-  - Changed the Start Craft dialog to show the requirements as chips below the item, together with the crafting time, and the crafting character as the subtitle of the window.
+  - Changed the Start Craft dialog to list the materials as cards, with the options of a material grouped by an "or".
+  - Changed the Start Craft dialog to show the requirements as chips below the item, together with the crafting time.
+  - Changed the Start Craft dialog to show the crafting character as the subtitle of the window.
   - Changed the material value in the Start Craft dialog to be shown as a bar.
-  - Changed filling the missing material value with gold in the Start Craft dialog from a checkbox to a gold row in the supplements.
+  - Changed filling the missing material value with gold in the Start Craft dialog from a checkbox to a gold card that is shown once all materials are supplied.
+  - Changed choosing the acting character for crafting from the Start Craft dialog to the Craft tab.
 
 ## 1.2.1
 

@@ -1,0 +1,22 @@
+<li class="item" data-id="{{ index }}">
+    <div class="item-row">
+        <div class="item-name item-tooltip{{#if uuid}} rollable{{/if}}"
+             {{#if uuid}}data-action="openItemSheet" data-uuid="{{ uuid }}" role="button" aria-label="{{ name }}"{{/if}}>
+            {{> "modules/simple-shop-craft-5e/templates/shared/item-avatar-name.hbs"
+                img=img name=name subtitle=subtitle }}
+            {{#if warning}}<i class="fa-solid fa-triangle-exclamation error" data-tooltip="{{ warningTooltip }}"></i>{{/if}}
+        </div>
+        <div class="item-detail item-quantity">
+            {{#if showQuantity}}{{ numberInput quantity name=(concat "options." index ".quantity") min=1 step=1 }}{{/if}}
+        </div>
+        <div class="item-detail item-price">
+            {{> "modules/simple-shop-craft-5e/templates/shared/currency-parts.hbs" parts=price }}
+        </div>
+        <div class="item-detail item-controls always-visible">
+            <button type="button" class="unbutton config-button item-control" data-context-menu
+                    aria-label="{{ localize 'DND5E.AdditionalControls' }}">
+                <i class="fa-solid fa-ellipsis-vertical" inert></i>
+            </button>
+        </div>
+    </div>
+</li>

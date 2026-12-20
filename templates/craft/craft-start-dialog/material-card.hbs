@@ -1,3 +1,17 @@
+{{#if this.options}}
+<li class="material-group">
+    <ol class="flexcol unlist">
+        {{#each this.options}}
+        {{#unless @first}}<li class="separator" role="presentation">{{ localize "DND5E.FILTER.Operator.Or" }}</li>{{/unless}}
+        {{> ".card" this}}
+        {{/each}}
+    </ol>
+</li>
+{{else}}
+{{> ".card" this}}
+{{/if}}
+
+{{#*inline ".card"}}
 <li class="material-card card{{#if this.virtual}} virtual{{/if}}">
     {{> "modules/simple-shop-craft-5e/templates/shared/material-name.hbs" this }}
     {{#if this.stepper}}
@@ -44,6 +58,7 @@
     </div>
     {{/if}}
 </li>
+{{/inline}}
 
 {{#*inline ".stack"}}
 <li class="stack">

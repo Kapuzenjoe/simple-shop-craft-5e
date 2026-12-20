@@ -272,6 +272,8 @@ export class Shop extends SettingCollectionMixin(foundry.abstract.DataModel, SET
     const clone = shop.toObject();
     delete clone._id;
     clone.name = _loc("DOCUMENT.CopyOf", { name: shop.name });
+    clone.active = false;
+    for ( const discount of clone.playerDiscounts ) discount.hagglingLocks = {};
     return Shop.create(clone);
   }
 

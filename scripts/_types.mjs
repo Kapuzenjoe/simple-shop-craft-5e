@@ -133,16 +133,23 @@
 
 /**
  * @typedef RecipeMaterialData
+ * @property {RecipeMaterialOption[]} options  Ways to supply the material, of which one has to be met.
+ */
+
+/* -------------------------------------------- */
+
+/**
+ * @typedef RecipeMaterialOption
  * @property {string} [identifier]  Fallback `system.identifier` reference, used if there is no `uuid`.
  * @property {string} [identifierOverride]  Identifier used to recognize owned items instead of the item's own.
- * @property {string} [uuid]        UUID of the referenced material item.
- * @property {RecipeMaterialCriteria|null} [criteria]  Type/subtype/value rule instead of a fixed reference.
- * @property {boolean} required     Whether this slot must have a resolved match to start crafting.
- * @property {boolean} currency     Whether this slot is an amount of currency, given by `value`, instead of an item.
- * @property {number} quantity      Number of matching units required to fully satisfy this slot.
+ * @property {string} [img]         Icon shown instead of the one of the item, rule or currency.
+ * @property {string} [uuid]        UUID of the referenced item.
+ * @property {RecipeMaterialCriteria|null} [criteria]  Type/subtype/rarity rule instead of a fixed reference.
+ * @property {boolean} currency     Whether this option is an amount of currency, given by `value`, instead of items.
+ * @property {number} quantity      Number of matching units that meet the option.
  * @property {object} value               Crafting value of one unit. If set, it replaces the item's own price and,
  *                                         for a rule, is also the minimum value an item must have. For a currency
- *                                         material it is the amount.
+ *                                         option it is the amount.
  * @property {number|null} value.value    The amount. `null` means the item's own price.
  * @property {string} value.denomination  Currency denomination of the amount.
  */
@@ -153,6 +160,7 @@
  * @typedef RecipeMaterialCriteria
  * @property {string} type             Item type (`CONFIG.Item.dataModels` key).
  * @property {string} [subtype]        Item subtype within `type`, if applicable.
+ * @property {Set<string>} rarities    Allowed rarities ("" for mundane). Empty allows any rarity.
  */
 
 /* -------------------------------------------- */
@@ -167,10 +175,8 @@
  * @property {string} [targetItem.uuid]          UUID of the item this recipe produces.
  * @property {EnchantedItemBlueprintData|null} [targetItem.generated]  Blueprint of the enchanted item it produces.
  * @property {number} targetQuantity              Units produced per craft (e.g. 20 for a stack of arrows).
- * @property {RecipeMaterialData[]} materials    Fixed materials required by this recipe.
+ * @property {RecipeMaterialData[]} materials    Materials of this recipe.
  * @property {boolean} allowFreeformMaterials    Whether players may substitute any sufficiently valuable item.
- * @property {boolean} allowGold                  Whether players may replace missing required materials with
- *                                                their own gold.
  * @property {boolean} ignoreCraftValue           Whether this recipe requires only material presence, ignoring
  *                                                the crafting-value threshold entirely.
  * @property {Set<string>} unlockedFor           Actor UUIDs allowed to start this craft.
@@ -219,16 +225,13 @@
 
 /**
  * @typedef RecipeMaterialResult
- * @property {object[]} fixedLines         Item and rule materials, each with the owned items that can supply it.
- * @property {object[]} currencyLines      Currency materials, each with the gold it costs.
+ * @property {object[]} cards              Materials, each with its options and the owned items that can supply them.
  * @property {number} suppliedCP           Material value supplied, in copper.
  * @property {number} shortfallCP          Material value still missing, in copper.
  * @property {boolean} materialsMet        Whether the supplied value reaches the threshold.
- * @property {boolean} requiredMet         Whether every required material is supplied or replaced by gold.
+ * @property {boolean} requiredMet         Whether every material is supplied.
  * @property {number} goldCP               Gold to pay, in copper.
  * @property {boolean} goldInsufficient    Whether the actor cannot afford the gold to pay.
- * @property {number} replaceableCP        Gold that could replace the missing required materials, in copper.
- * @property {boolean} goldValueOffered    Whether gold may fill the missing material value.
  */
 
 /* -------------------------------------------- */

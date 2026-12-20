@@ -84,15 +84,15 @@
 </fieldset>
 {{/if}}
 
-{{#each materialSections}}
+{{#if (or materialCards.length recipe.allowFreeformMaterials)}}
 <fieldset class="card-tray">
-    <legend>{{ localize this.label }}</legend>
+    <legend>{{ localize "DND5E.Materials" }}</legend>
     <ul class="material-cards flexcol unlist">
-        {{#each this.cards}}
+        {{#each materialCards}}
         {{> "modules/simple-shop-craft-5e/templates/craft/craft-start-dialog/material-card.hbs" this }}
         {{/each}}
     </ul>
-    {{#if this.dropArea}}
+    {{#if recipe.allowFreeformMaterials}}
     <div class="drop-area" data-drop-area>
         <p class="hint">{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.DropMaterialHint" }}</p>
     </div>
@@ -100,7 +100,7 @@
 </fieldset>
 {{else}}
 <p class="hint">{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.MaterialsNone" }}</p>
-{{/each}}
+{{/if}}
 
 {{#unless recipe.ignoreCraftValue}}
 <ul class="pills">

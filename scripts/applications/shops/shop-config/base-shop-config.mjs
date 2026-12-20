@@ -1,5 +1,3 @@
-import { applyHintIcons } from "../../../utils.mjs";
-
 /**
  * @import { Shop, ShopItemEntry } from "../../../data/shop-data.mjs";
  * @import ShopSheet from "../shop-sheet.mjs";
@@ -108,13 +106,5 @@ export default class BaseShopConfig extends Application5e {
     context.legend = this.options.window?.title;
     context.fields = this.options.fields ?? [];
     return context;
-  }
-
-  /* -------------------------------------------- */
-
-  /** @inheritDoc */
-  async _onRender(context, options) {
-    await super._onRender(context, options);
-    applyHintIcons(this.element);
   }
 }

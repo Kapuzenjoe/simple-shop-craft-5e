@@ -292,14 +292,16 @@ name of a target item or material opens it.
 - **Target item.** The item a recipe makes and how many per craft. Cost and duration follow the item's
   crafting value, or the GM sets a custom duration. A recipe can also skip the crafting value and rely on its
   materials alone.
-- **Materials.** Each material is a fixed item, a rule such as any gemstone worth 50 GP, or an amount of
-  currency. Required materials are needed in any case. Supplements only help to reach the recipe's total
-  value. With Allow All Item Types, players may offer any item of their own as a supplement. With Allow Gold
-  for Required, players may pay for missing required materials with gold. If the listed materials can't
-  reach the value, the rest can be paid in gold.
+- **Materials.** Each material is a card with one or more options: an item, a rule such as any gemstone worth
+  50 GP, or an amount of currency. Any one option meets the material, so "2 leather, or 1 fur, or 10 GP" is one
+  card. Every option has its own quantity and crafting value, and a rule can be limited to one or more
+  rarities. Edit a card from its menu to change its options, and drop an item onto the recipe to add a card for
+  it. Every material is required, and an amount of currency as one of its options lets gold replace it. With
+  Allow All Item Types, players may offer any item of their own. If the materials fall short of the value, gold
+  pays what is missing. Disable Material Value to only require the materials themselves.
 - **Recognition.** A character's items count as a fixed material by identifier and item type. An item with
-  the default identifier doesn't count, unless the material uses Change Identifier to name the identifier
-  to look for.
+  the default identifier doesn't count, unless the option of the material names the identifier to look
+  for.
 - **Proficiencies.** Tools and skills combine by Proficiency Mode: Tool & Skill, Tool or Skill, or Every
   Listed Tool & Skill. With Workshop Override, a character can work in a proper workshop instead of owning
   the tool. Choosing a target item suggests the tools that can craft it.
@@ -336,9 +338,9 @@ A player starts a craft from the Craft tab. Once the GM approves, the work goes 
 downtime.
 
 - **Start Craft.** Below the item, the Requires chips list every tool and skill the recipe asks for and
-  what is still missing. Then add owned materials as cards under Required and Supplements and, where the
-  recipe allows it, pay in gold: for missing required materials, for a currency supplement, or for the value
-  still missing. The bar shows the value reached. For a Spell Scroll, pick the spell and set its save DC and
+  what is still missing. Then add owned materials to their cards and pay
+  in gold where offered: for a currency option, or for the value still missing. The bar shows the
+  value reached. For a Spell Scroll, pick the spell and set its save DC and
   attack bonus, which default to the crafter's own.
 - **Quantity.** Craft the recipe several times in a row. Materials and cost multiply, and each run takes its
   own crafting time. Quantity isn't offered for containers.
@@ -360,7 +362,7 @@ downtime.
   <tr>
     <td width="50%">
       <strong>Start Craft dialog</strong><br>
-      <img src="docs/example_new_craft_order.png" alt="Start Craft dialog with required materials, supplements and gold options">
+      <img src="docs/example_new_craft_order.png" alt="Start Craft dialog with materials and gold options">
     </td>
     <td width="50%">
       <strong>Craft confirmation</strong><br>
