@@ -1,4 +1,8 @@
 /**
+ * @import { RecipeMaterial } from "./data/recipe-data.mjs";
+ */
+
+/**
  * @typedef ShopPlayerDiscountData
  * @property {string} actor                    UUID of the actor this override applies to.
  * @property {number|null} buyModifier         Percent discount (negative) or markup (positive) override, replacing
@@ -6,8 +10,8 @@
  * @property {number|null} sellModifier        Percent discount (negative) or markup (positive) override, replacing
  *                                             the shop's sellModifier. `null` = no override.
  * @property {Record<string, number>} hagglingLocks  Map of `<side>-<skill>`, with side `buy` or `sell` and the
- *                                                    Charisma skill id, to the world time
- *                                                    (`game.time.worldTime`) its Influence check last failed.
+ *                                                    skill id, to the world time (`game.time.worldTime`) of
+ *                                                    the attempt that locked it.
  */
 
 /* -------------------------------------------- */
@@ -142,6 +146,7 @@
  * @typedef RecipeMaterialOption
  * @property {string} [identifier]  Fallback `system.identifier` reference, used if there is no `uuid`.
  * @property {string} [identifierOverride]  Identifier used to recognize owned items instead of the item's own.
+ * @property {string} [name]        Name shown instead of the one of the item, rule or currency.
  * @property {string} [img]         Icon shown instead of the one of the item, rule or currency.
  * @property {string} [uuid]        UUID of the referenced item.
  * @property {RecipeMaterialCriteria|null} [criteria]  Type/subtype/rarity rule instead of a fixed reference.
@@ -161,6 +166,22 @@
  * @property {string} type             Item type (`CONFIG.Item.dataModels` key).
  * @property {string} [subtype]        Item subtype within `type`, if applicable.
  * @property {Set<string>} rarities    Allowed rarities ("" for mundane). Empty allows any rarity.
+ */
+
+/* -------------------------------------------- */
+
+/**
+ * @typedef RecipeMaterialOptionDescription
+ * @property {string} img                      Icon of the option.
+ * @property {string} name                     Name of the option.
+ * @property {string|null} uuid                UUID of the item of the option, if it has one.
+ * @property {string|null} subtitle            Identifier of the item, or the rarities of a rule.
+ * @property {CurrencyPart[]|null} price       Crafting value of one unit, if it has one.
+ * @property {boolean} [warning]               Whether the option has a problem.
+ * @property {string} [warningTooltip]         Explanation of the problem.
+ * @property {string|null} [tooltipOverrides]  JSON of the name, icon and value of an item option that replace the
+ *                                             ones of the item in its tooltip.
+ * @property {string} [richTooltip]            JSON of the content of the tooltip of a rule or currency option.
  */
 
 /* -------------------------------------------- */
@@ -214,22 +235,79 @@
 
 /* -------------------------------------------- */
 
+/* -------------------------------------------- */
+
 /**
- * @typedef RecipeCraftCheck
- * @property {"ready"|"gold"|"neutral"|"blocked"} status  Whether the actor can craft the recipe with what it owns,
- *                                         only by paying gold, not knowably (freeform materials) or not at all.
- * @property {string[]} reasons            Keys of `Recipe.BLOCKER_LABELS` that are not met.
+ * @typedef RecipeStockStack
+ * @property {Item5e} item      Owned item.
+ * @property {number} quantity  Units of the item owned.
+ * @property {number} valueCP   Crafting value of one unit, in copper.
+ */
+
+/* -------------------------------------------- */
+
+/**
+ * @typedef RecipeStockCandidate
+ * @property {Item5e} item       Owned item.
+ * @property {number} available  Units of the item not taken by another option.
+ * @property {number} max        Units of the item that can be chosen for the option.
+ * @property {number} selected   Units of the item chosen for the option.
+ * @property {number} valueCP    Crafting value of one unit, in copper.
+ */
+
+/* -------------------------------------------- */
+
+/**
+ * @typedef RecipeStockLine
+ * @property {RecipeMaterial} entry                 Material the option belongs to.
+ * @property {number} index                         Index of the material in the recipe.
+ * @property {RecipeMaterialOption} option          Option of the material.
+ * @property {number} optionIndex                   Index of the option in the material.
+ * @property {Item5e|object|null} item              Item the option resolves to.
+ * @property {RecipeStockStack[]} stacks            Owned stacks that can supply the option.
+ * @property {RecipeStockCandidate[]} [candidates]  Units of the stacks chosen, added by `allocateStock`.
+ */
+
+/* -------------------------------------------- */
+
+/**
+ * @typedef RecipeStock
+ * @property {RecipeStockLine[]} lines      Owned stacks of each option of the materials.
+ * @property {RecipeStockStack[]} freeform  Further owned items offered as materials.
+ */
+
+/* -------------------------------------------- */
+
+/**
+ * @typedef {RecipeStockLine} RecipeMaterialLine
+ * @property {number} quantity         Units the option needs.
+ * @property {number} supplyCP         Material value the option supplies, in copper.
+ * @property {boolean} met             Whether the option is met.
+ * @property {number} [suppliedUnits]  Units chosen, for an option that is not currency.
+ * @property {number} [costCP]         Gold the option costs, for a currency option.
+ * @property {boolean} [paid]          Whether the gold of a currency option is paid.
+ */
+
+/* -------------------------------------------- */
+
+/**
+ * @typedef RecipeMaterialCard
+ * @property {number} index                  Index of the material in the recipe.
+ * @property {RecipeMaterial} entry          The material.
+ * @property {RecipeMaterialLine[]} options  Its options.
+ * @property {boolean} slotMet               Whether one of the options is met.
+ * @property {number} supplyCP               Material value the best option supplies, in copper.
  */
 
 /* -------------------------------------------- */
 
 /**
  * @typedef RecipeMaterialResult
- * @property {object[]} cards              Materials, each with its options and the owned items that can supply them.
+ * @property {RecipeMaterialCard[]} cards  Materials, each with its options and the owned items that can supply them.
  * @property {number} suppliedCP           Material value supplied, in copper.
  * @property {number} shortfallCP          Material value still missing, in copper.
  * @property {boolean} materialsMet        Whether the supplied value reaches the threshold.
- * @property {boolean} requiredMet         Whether every material is supplied.
+ * @property {boolean} cardsMet            Whether every material card is met by one of its options.
  * @property {number} goldCP               Gold to pay, in copper.
  * @property {boolean} goldInsufficient    Whether the actor cannot afford the gold to pay.
  */

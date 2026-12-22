@@ -6,8 +6,8 @@ import { newEntryStock, Shop, ShopItemEntry } from "../../data/shop-data.mjs";
 import { SpellScrollBlueprint } from "../../data/spell-scroll-blueprint.mjs";
 import { getTidySection, isTidyActive } from "../../integrations/tidy5e.mjs";
 import {
-  applyItemSort, applyListControls, applyLoadingTooltip, applyRichTooltip, breakdownCopper, buildItemTableSections,
-  confirmDeleteShop, festivalOptions, finalizeGroups, identifierWarning, itemRef,
+  applyItemSort, applyItemTooltip, applyListControls, applyLoadingTooltip, applyRichTooltip, breakdownCopper,
+  buildItemTableSections, confirmDeleteShop, festivalOptions, finalizeGroups, identifierWarning, itemRef,
   openItemSheet, resolveBundleSize, resolveBundleSizes, resolveEntries, resolveItemPrice, resolveUnitPrice,
   selectableActors, spotlightShop, toCopper
 } from "../../utils.mjs";
@@ -780,7 +780,8 @@ export default class ShopSheet extends Application5e {
     htmlElement.querySelectorAll(".item-tooltip[data-uuid]").forEach(el => applyLoadingTooltip(el));
 
     htmlElement.querySelectorAll(".item-tooltip[data-key]").forEach(el => {
-      const item = this.#findRowItem(el.dataset.key);
+      const row = this.#findRow(el.dataset.key);
+      const item = row?.item;
       if ( !item ) return;
       if ( item.type === LODGING_ITEM_TYPE ) {
         applyRichTooltip(el, {
@@ -796,19 +797,10 @@ export default class ShopSheet extends Application5e {
         });
         return;
       }
-      if ( typeof item.richTooltip !== "function" ) return;
-      const defaultPrice = item.system.price?.value ? null : resolveItemPrice(item);
-      if ( !defaultPrice && el.dataset.uuid ) return;
-      const resolved = (typeof item.clone === "function") ? Promise.resolve(item) : fromUuid(item.uuid);
-      resolved
-        .then(fullItem => defaultPrice ? fullItem?.clone({ system: { price: defaultPrice } }) : fullItem)
-        .then(tooltipItem => tooltipItem?.richTooltip())
-        .then(result => {
-          if ( !result ) return;
-          el.dataset.tooltipHtml = result.content;
-          el.dataset.tooltipClass = result.classes.join(" ");
-          el.dataset.tooltipDirection ??= "LEFT";
-        });
+      const { img, price } = row.entry;
+      applyItemTooltip(el, item, {
+        img, price: (price.value != null) ? price : (item.system.price?.value ? null : resolveItemPrice(item))
+      });
     });
 
     if ( (partId === "buy") || (partId === "services") ) {
@@ -1155,8 +1147,7 @@ export default class ShopSheet extends Application5e {
   /* -------------------------------------------- */
 
   /**
-   * Handle opening a dialog to pick a Charisma skill and the NPC's attitude, then roll it against the
-   * shop NPC's DC for the acting actor.
+   * Handle opening a dialog to haggle with the shop for the acting actor.
    * @this {ShopSheet}
    */
   static async #haggle() {
@@ -1215,7 +1206,7 @@ export default class ShopSheet extends Application5e {
    */
   static async #openItemSheet(event, target) {
     const uuid = target.dataset.uuid;
-    const item = uuid ? await fromUuid(uuid) : this.#findRowItem(target.dataset.key);
+    const item = uuid ? await fromUuid(uuid) : this.#findRow(target.dataset.key)?.item;
     if ( item ) openItemSheet(item);
   }
 
@@ -1346,18 +1337,6 @@ export default class ShopSheet extends Application5e {
     return this.#lastGroups.flatMap(group => group.items).find(row => row.key === key)
       ?? this.#lastServiceGroups.flatMap(group => group.items).find(row => row.key === key)
       ?? null;
-  }
-
-  /* -------------------------------------------- */
-
-  /**
-   * Find a row's resolved item from the most recently rendered Buy/Sell groups, used for
-   * generated entries which have no resolvable UUID.
-   * @param {string} key
-   * @returns {object|null}
-   */
-  #findRowItem(key) {
-    return this.#findRow(key)?.item ?? null;
   }
 
   /* -------------------------------------------- */

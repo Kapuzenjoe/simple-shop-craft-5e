@@ -2,31 +2,40 @@
 
 ## 1.3.0
 
+This update focuses on clearer crafting and simpler material management, with a tidier layout for the Craft tab, the Start Craft dialog and the recipe editor, and each material shown with its alternatives on one card.
+
 - Added tool chips to the Craft tab for filtering the recipes by tool.
 - Added choosing the skills allowed for haggling and a fixed haggling DC per shop in the Vendor Settings.
-- Added a status for the recipes in the Craft tab: recipes the character can't craft are grayed out with the reasons, and recipes that need gold for missing materials are marked.
+- Added a status for the recipes in the Craft tab: recipes the character can't craft are grayed out and marked with a warning icon.
 - Added a toggle to the Craft tab to show only the recipes the character can craft.
 - Changed the minimum supported dnd5e version from 5.3 to 6.1.
 - Changed the crafting cost of nonmagical items to follow dnd5e, which rounds the gold cost down.
-- Changed the Craft tab to show the required tools and skills in their own column and to hide the Unlocked and menu columns from players.
+- Changed the Craft tab to show the required tools and skills in their own column and to hide the empty menu column from players.
+- Changed the Craft tab to list only the recipes unlocked for the chosen character, or every recipe if the GM chooses All Recipes.
+- Changed duplicating a shop to start the copy inactive and without haggling cooldowns.
 - Fixed spells and other non-inventory items being accepted as recipe materials when dropped onto a recipe.
 - Fixed spells and other non-inventory items being accepted as freeform materials in the Start Craft dialog.
+- Fixed the Start Craft dialog sending the craft request twice when the button is double-clicked.
+- Fixed the tooltip of an item in the Buy tab ignoring the icon and price set in its Item Settings.
 - Fixed a crafting session with assistants being cancelled after charging hours to the assistants when one of them had been deleted.
 - Reworked the materials of a recipe:
-  - Added a quantity, a crafting value and an icon for every option of a material, and limiting a material rule to one or more rarities.
+  - Added a quantity, a crafting value, an icon and a name for every option of a material, and limiting a material rule to one or more rarities.
   - Added editing a material from the menu of its card, in one dialog for its items, rules and currency.
-  - Changed the materials of a recipe to be shown as cards. A card can offer several items, rules and currency amounts, and any one of them meets it, so "2 leather, or 1 fur, or 10 GP" is one card.
-  - Changed all materials of a recipe to be required. A currency option on a card now lets gold replace a material, so a separate optional state is no longer needed.
-  - Changed Ignore Crafting Value to Disable Material Value. If it is off, the materials must reach the material value and gold fills what they lack. If it is on, only the materials count.
+  - Changed the materials of a recipe to be shown as cards with alternative items, rules and currency amounts, so "2 leather, or 1 fur, or 10 GP" is one card.
+  - Changed all materials of a recipe to be required, with a currency option on a card letting gold replace a material.
+  - Renamed Ignore Crafting Value to Disable Material Value.
+  - Renamed Allow Freeform Materials to Allow All Item Types.
 - Reworked the Start Craft dialog and the recipe editor:
   - Changed the recipe editor to be split into the tabs Recipe and Materials.
   - Changed the recipe editor to show the material value in its own section.
   - Changed the Start Craft dialog to list the materials as cards, with the options of a material grouped by an "or".
-  - Changed the Start Craft dialog to show the requirements as chips below the item, together with the crafting time.
+  - Changed the Start Craft dialog to show the requirements as chips next to the item, together with the crafting time.
   - Changed the Start Craft dialog to show the crafting character as the subtitle of the window.
-  - Changed the material value in the Start Craft dialog to be shown as a bar.
-  - Changed filling the missing material value with gold in the Start Craft dialog from a checkbox to a gold card that is shown once all materials are supplied.
+  - Changed the material value in the Start Craft dialog to be shown as a chip below the materials.
+  - Changed the Start Craft dialog to offer gold for the missing material value as a card once all materials are supplied.
   - Changed choosing the acting character for crafting from the Start Craft dialog to the Craft tab.
+- Renamed the Material Value column of the Craft tab to Cost.
+- Renamed From Gold to Paid in Gold on the craft chat card.
 
 ## 1.2.1
 

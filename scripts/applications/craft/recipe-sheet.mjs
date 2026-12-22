@@ -4,12 +4,12 @@ import { Recipe } from "../../data/recipe-data.mjs";
 import { ShopItemEntry } from "../../data/shop-data.mjs";
 import { SpellScrollBlueprint } from "../../data/spell-scroll-blueprint.mjs";
 import {
-  applyDropArea, applyLoadingTooltip, breakdownCopper, currencyRows, getCraftingTools,
+  applyDropArea, breakdownCopper, currencyRows, getCraftingTools,
   goldPoolCurrencies, identifierWarning, itemRef, itemRefKey, openItemSheet, recipeCraftCost, resolveBundleSize,
   resolveEntries, toCopper
 } from "../../utils.mjs";
 import ConfigureTemplatesDialog from "../shops/configure-templates-dialog.mjs";
-import MaterialDialog, { describeOption } from "./material-dialog.mjs";
+import MaterialDialog, { applyOptionTooltip, describeOption } from "./material-dialog.mjs";
 
 const { Application5e } = game.dnd5e.applications.api;
 
@@ -38,6 +38,7 @@ export default class RecipeSheet extends Application5e {
     },
     actions: {
       addMaterial: RecipeSheet.#addMaterial,
+      editMaterial: RecipeSheet.#editClickedMaterial,
       editTargetItem: RecipeSheet.#editTargetItem,
       openItemSheet: RecipeSheet.#openItemSheet,
       removeTargetItem: RecipeSheet.#removeTargetItem
@@ -58,11 +59,7 @@ export default class RecipeSheet extends Application5e {
       templates: ["modules/simple-shop-craft-5e/templates/shared/item-avatar-name.hbs"]
     },
     materials: {
-      template: "modules/simple-shop-craft-5e/templates/craft/recipe-sheet/materials.hbs",
-      templates: [
-        "modules/simple-shop-craft-5e/templates/shared/currency-parts.hbs",
-        "modules/simple-shop-craft-5e/templates/shared/item-table.hbs"
-      ]
+      template: "modules/simple-shop-craft-5e/templates/craft/recipe-sheet/materials.hbs"
     }
   };
 
@@ -100,7 +97,7 @@ export default class RecipeSheet extends Application5e {
   /* -------------------------------------------- */
 
   /**
-   * Dialogs editing a material, of which each material has one at most, by the index of the material.
+   * Open material dialogs, keyed by the index of the material.
    * @type {Map<number, MaterialDialog>}
    */
   #materialDialogs = new Map();
@@ -165,20 +162,11 @@ export default class RecipeSheet extends Application5e {
         quantity: option.quantity
       }));
       offset += options.length;
-      const [first, ...others] = options;
-      if ( !first ) {
-        return {
-          index, img: "icons/svg/hazard.svg", name: _loc("SIMPLE_SHOP_CRAFT_5E.Unknown"),
-          warning: true, warningTooltip: _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.ChoiceEmpty")
-        };
-      }
       return {
-        ...first, index,
-        subtitle: [(first.quantity > 1) ? `×${first.quantity}` : null, first.subtitle].filterJoin(" · "),
-        info: others.length
-          ? _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.OtherOptions", { options: others.map(o => o.name).join(", ") })
-          : null,
-        warning: options.some(o => o.warning), warningTooltip: options.find(o => o.warning)?.warningTooltip
+        index, options: options.length ? options : [{
+          img: "icons/svg/hazard.svg", name: _loc("SIMPLE_SHOP_CRAFT_5E.Unknown"), warning: true,
+          warningTooltip: _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.ChoiceEmpty")
+        }]
       };
     });
     context.freeformFields = [
@@ -269,7 +257,7 @@ export default class RecipeSheet extends Application5e {
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
     new game.dnd5e.applications.ContextMenu5e(
-      this.element, "[data-id]", this._getMaterialContextOptions(), { jQuery: false }
+      this.element, ".material-card[data-index]", this._getMaterialContextOptions(), { jQuery: false }
     );
   }
 
@@ -285,7 +273,15 @@ export default class RecipeSheet extends Application5e {
       applyDropArea(area, event => this.#onDropItem(event));
     });
 
-    this.element.querySelectorAll(".item-tooltip[data-uuid]").forEach(applyLoadingTooltip);
+    this.element.querySelectorAll(".item-tooltip").forEach(applyOptionTooltip);
+  }
+
+  /* -------------------------------------------- */
+
+  /** @inheritDoc */
+  _onClose(options) {
+    super._onClose(options);
+    for ( const dialog of this.#materialDialogs.values() ) dialog.close();
   }
 
   /* -------------------------------------------- */
@@ -307,14 +303,30 @@ export default class RecipeSheet extends Application5e {
   /* -------------------------------------------- */
 
   /**
+   * Handle opening the dialog of the material of a clicked tile.
+   * @this {RecipeSheet}
+   * @param {Event} event         Triggering click event.
+   * @param {HTMLElement} target  Tile that was clicked.
+   * @returns {Promise<void>}
+   */
+  static async #editClickedMaterial(event, target) {
+    await this.#editMaterial(Number(target.closest("[data-index]").dataset.index));
+  }
+
+  /* -------------------------------------------- */
+
+  /**
    * Open the dialog to edit a material. An open dialog of the material is brought to the front.
    * @param {number} index  Index of the material.
    * @returns {Promise<void>}
    */
   async #editMaterial(index) {
-    if ( this.#materialDialogs.get(index)?.rendered ) return this.#materialDialogs.get(index).bringToFront();
-    const dialog = new MaterialDialog({ recipeId: this.recipeId, index });
-    this.#materialDialogs.set(index, dialog);
+    let dialog = this.#materialDialogs.get(index);
+    if ( !dialog ) {
+      dialog = new MaterialDialog({ recipeId: this.recipeId, index });
+      dialog.addEventListener("close", () => this.#materialDialogs.delete(index), { once: true });
+      this.#materialDialogs.set(index, dialog);
+    }
     await dialog.render({ force: true });
   }
 
@@ -411,7 +423,7 @@ export default class RecipeSheet extends Application5e {
   /* -------------------------------------------- */
 
   /**
-   * Prepare an array of context menu options which are available for a material row.
+   * Prepare an array of context menu options which are available for a material card.
    * @returns {ContextMenuEntry[]}
    * @protected
    */
@@ -434,20 +446,17 @@ export default class RecipeSheet extends Application5e {
 
   /**
    * Handle removing a material.
-   * @param {HTMLElement} target  Row element the context menu was triggered for.
+   * @param {HTMLElement} target  Card element the context menu was triggered for.
    * @returns {Promise<void>}
    */
   async #removeMaterial(target) {
     const index = Number(target.dataset.index);
-    await this.#materialDialogs.get(index)?.close();
-    this.#materialDialogs.delete(index);
-    this.#materialDialogs = new Map(Array.from(this.#materialDialogs, ([key, dialog]) => {
-      if ( key < index ) return [key, dialog];
-      dialog.options.index = key - 1;
-      return [key - 1, dialog];
+    for ( const [key, dialog] of this.#materialDialogs ) {
+      if ( key >= index ) await dialog.close();
+    }
+    await Recipe.update(this.recipeId, ({ materials }) => ({
+      materials: materials.filter((m, i) => i !== index).map(m => m.toObject())
     }));
-    const materials = this.recipe.materials.filter((m, i) => i !== index).map(m => m.toObject());
-    await Recipe.update(this.recipeId, { materials });
   }
 
   /* -------------------------------------------- */
@@ -468,19 +477,17 @@ export default class RecipeSheet extends Application5e {
   /**
    * Add items to the recipe as materials, skipping the ones the recipe already uses.
    * @param {string[]} uuids  UUIDs of the items to add.
-   * @returns {Promise<void>}
    */
   async #addMaterialEntries(uuids) {
     const resolved = await resolveEntries(uuids.map(uuid => ({ uuid })), { inventoryOnly: true });
     if ( !resolved.length ) return;
     const existing = await resolveEntries(this.recipe.materials.flatMap(m => m.options));
     const keys = new Set(existing.map(({ entry, item }) => itemRefKey(entry, item)));
-    const materials = [
-      ...this.recipe.materials.map(m => m.toObject()),
-      ...resolved.filter(({ item }) => !keys.has(itemRefKey(itemRef(item), item)))
-        .map(({ item }) => ({ options: [itemRef(item)] }))
-    ];
-    await Recipe.update(this.recipeId, { materials });
+    const added = resolved.filter(({ item }) => !keys.has(itemRefKey(itemRef(item), item)))
+      .map(({ item }) => ({ options: [itemRef(item)] }));
+    await Recipe.update(this.recipeId, ({ materials }) => ({
+      materials: [...materials.map(m => m.toObject()), ...added]
+    }));
   }
 
   /* -------------------------------------------- */

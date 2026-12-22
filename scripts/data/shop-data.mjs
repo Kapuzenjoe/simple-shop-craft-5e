@@ -380,11 +380,11 @@ export class Shop extends SettingCollectionMixin(foundry.abstract.DataModel, SET
   /* -------------------------------------------- */
 
   /**
-   * Whether an actor is currently locked out from Haggling on one side of this shop with a specific Charisma
-   * skill, after failing an Influence check "in the same way" within the last 24 hours.
-   * @param {string} [actorUuid]
-   * @param {string} skill
-   * @param {"buy"|"sell"} side
+   * Whether an actor is currently locked out from Haggling with a skill on one side of this shop, after an
+   * attempt within the last 24 hours.
+   * @param {string} [actorUuid]  UUID of the actor.
+   * @param {string} skill        Skill the actor would use.
+   * @param {"buy"|"sell"} side   Side of the shop that is haggled on.
    * @returns {boolean}
    */
   isHagglingLocked(actorUuid, skill, side) {

@@ -2,26 +2,22 @@ import { CraftMessageData } from "../../data/craft-message.mjs";
 import { Recipe, RecipeMaterial } from "../../data/recipe-data.mjs";
 import { ShopItemEntry } from "../../data/shop-data.mjs";
 import {
-  applyDropArea, applyLoadingTooltip, breakdownCopper, formatDuration, maxHoursPerWorkday, openItemSheet,
-  rarityLabel, recipeCraftCost, resolveBundleSize, resolveTotalHours, subtypeOptions
+  applyDropArea, breakdownCopper, formatDuration, maxHoursPerWorkday, openItemSheet,
+  rarityLabel, recipeCraftCost, resolveBundleSize, resolveTotalHours
 } from "../../utils.mjs";
+import { applyOptionTooltip, describeOption } from "./material-dialog.mjs";
 
 const { Dialog5e } = game.dnd5e.applications.api;
+
+/**
+ * @import { RecipeMaterialCard, RecipeMaterialLine } from "../../_types.mjs";
+ */
 
 /**
  * Number of stacks of a material line shown before the rest is collapsed.
  * @type {number}
  */
 const VISIBLE_STACKS = 4;
-
-/**
- * Icons of the requirement groups of a recipe.
- * @enum {string}
- */
-const REQUIREMENT_ICONS = {
-  tool: "fa-solid fa-hammer",
-  skill: "fa-solid fa-briefcase"
-};
 
 /**
  * Player-facing dialog to request starting a craft: tool/material selection against a recipe's
@@ -48,6 +44,7 @@ export default class CraftStartDialog extends Dialog5e {
       removeMaterial: CraftStartDialog.#removeMaterial,
       removeSpell: CraftStartDialog.#removeSpell,
       startCraft: CraftStartDialog.#startCraft,
+      stepCount: CraftStartDialog.#stepCount,
       stepMaterialQuantity: CraftStartDialog.#stepMaterialQuantity
     }
   };
@@ -103,8 +100,7 @@ export default class CraftStartDialog extends Dialog5e {
   /* -------------------------------------------- */
 
   /**
-   * Gold payments chosen by the player: `"value"` to fill the missing material value, or the index of a material
-   * with a currency option to pay it.
+   * Gold payments chosen, `"value"` for the missing material value or the index of a material paid with its currency.
    * @type {Set<string>}
    */
   #paid = new Set();
@@ -112,7 +108,7 @@ export default class CraftStartDialog extends Dialog5e {
   /* -------------------------------------------- */
 
   /**
-   * Selected quantity per material candidate, keyed by `{index}:{itemId}`.
+   * Selected quantity per candidate item, keyed by `{index}:{optionIndex}:{itemId}`.
    * @type {Map<string, number>}
    */
   #materialQuantities = new Map();
@@ -156,6 +152,14 @@ export default class CraftStartDialog extends Dialog5e {
    * @type {number|null}
    */
   #scrollBonus = null;
+
+  /* -------------------------------------------- */
+
+  /**
+   * Whether the craft is currently being requested.
+   * @type {boolean}
+   */
+  #requesting = false;
 
   /* -------------------------------------------- */
 
@@ -212,13 +216,18 @@ export default class CraftStartDialog extends Dialog5e {
 
     context.recipe = state.recipe;
     context.targetItem = state.targetItem;
-    context.duration = formatDuration(state.totalHours);
     context.workshop = (state.recipe.allowWorkshopOverride && state.toolStatuses.length)
       ? { checked: this.#workshopClaimed } : null;
     context.noActor = !state.actor;
     context.locked = !state.unlocked;
 
     context.count = (state.targetItem?.type === "container") ? null : state.count;
+    const makes = state.recipe.targetQuantity;
+    const duration = formatDuration(state.totalHours);
+    context.targetTile = state.targetItem ? {
+      img: state.targetItem.img, name: state.targetItem.name, uuid: state.targetItem.uuid,
+      quantity: (makes > 1) ? makes : null, note: duration
+    } : null;
 
     context.spellField = null;
     context.noEligibleSpell = false;
@@ -282,7 +291,7 @@ export default class CraftStartDialog extends Dialog5e {
 
     applyDropArea(this.element.querySelector("[data-drop-area]"), event => this.#onDropItem(event));
 
-    this.element.querySelectorAll(".item-tooltip[data-uuid]").forEach(applyLoadingTooltip);
+    this.element.querySelectorAll(".item-tooltip").forEach(applyOptionTooltip);
   }
 
   /* -------------------------------------------- */
@@ -290,8 +299,7 @@ export default class CraftStartDialog extends Dialog5e {
   /** @inheritDoc */
   _onChangeForm(formConfig, event) {
     super._onChangeForm(formConfig, event);
-    if ( event.target.name === "count" ) this.#count = Math.max(1, Math.floor(Number(event.target.value)) || 1);
-    else if ( event.target.name === "workshopClaimed" ) this.#workshopClaimed = event.target.checked;
+    if ( event.target.name === "workshopClaimed" ) this.#workshopClaimed = event.target.checked;
     else if ( event.target.name?.startsWith("pay.") ) {
       const key = event.target.name.slice(4);
       if ( event.target.checked ) this.#paid.add(key);
@@ -343,6 +351,19 @@ export default class CraftStartDialog extends Dialog5e {
   /* -------------------------------------------- */
 
   /**
+   * Handle adjusting the number of runs of the recipe.
+   * @this {CraftStartDialog}
+   * @param {Event} event         Triggering click event.
+   * @param {HTMLElement} target  Button that was clicked.
+   */
+  static #stepCount(event, target) {
+    this.#count = Math.max(1, this.#count + Number(target.dataset.step));
+    this.render({ parts: ["content", "footer"] });
+  }
+
+  /* -------------------------------------------- */
+
+  /**
    * Handle adjusting how many units of a material candidate are contributed.
    * @this {CraftStartDialog}
    * @param {Event} event         Triggering click event.
@@ -360,7 +381,7 @@ export default class CraftStartDialog extends Dialog5e {
   /* -------------------------------------------- */
 
   /**
-   * Handle opening a material's or criteria candidate's item sheet.
+   * Handle opening the sheet of an item.
    * @this {CraftStartDialog}
    * @param {Event} event         Triggering click event.
    * @param {HTMLElement} target  Element that was clicked.
@@ -414,22 +435,28 @@ export default class CraftStartDialog extends Dialog5e {
    * @returns {Promise<void>}
    */
   static async #startCraft() {
-    const state = await this.#computeState();
-    if ( !state.canStart ) return;
+    if ( this.#requesting ) return;
+    this.#requesting = true;
+    try {
+      const state = await this.#computeState();
+      if ( !state.canStart ) return;
 
-    const materialLines = [
-      ...state.cards.flatMap(card => card.options.flatMap(o => o.candidates.filter(c => c.selected > 0)
-        .map(c => ({ item: c.item, quantity: c.selected })))),
-      ...state.freeformItems.map(item => ({ item, quantity: 1 }))
-    ];
-    await CraftMessageData.create({
-      actor: state.actor, recipe: state.recipe, targetItem: state.chosenSpell ?? state.targetItem,
-      materialLines, spellUuid: state.chosenSpell?.uuid ?? null, scrollValues: state.scrollValues,
-      goldCP: state.goldCP, totalHours: state.totalHours,
-      hoursPerUse: state.hoursPerUse, weight: state.weight, halfPrice: state.halfPrice, count: state.count
-    });
-    ui.notifications.info("SIMPLE_SHOP_CRAFT_5E.CraftStart.Requested", { localize: true });
-    this.close();
+      const materialLines = [
+        ...state.cards.flatMap(card => card.options.flatMap(o => o.candidates.filter(c => c.selected > 0)
+          .map(c => ({ item: c.item, quantity: c.selected })))),
+        ...state.freeformItems.map(item => ({ item, quantity: 1 }))
+      ];
+      await CraftMessageData.create({
+        actor: state.actor, recipe: state.recipe, targetItem: state.chosenSpell ?? state.targetItem,
+        materialLines, spellUuid: state.chosenSpell?.uuid ?? null, scrollValues: state.scrollValues,
+        goldCP: state.goldCP, totalHours: state.totalHours,
+        hoursPerUse: state.hoursPerUse, weight: state.weight, halfPrice: state.halfPrice, count: state.count
+      });
+      ui.notifications.info("SIMPLE_SHOP_CRAFT_5E.CraftStart.Requested", { localize: true });
+      this.close();
+    } finally {
+      this.#requesting = false;
+    }
   }
 
   /* -------------------------------------------- */
@@ -456,20 +483,16 @@ export default class CraftStartDialog extends Dialog5e {
 
     const needsAll = recipe.proficiencyMode === "all";
     const groups = (recipe.proficiencyMode === "both") ? [
-      { label: _loc("SIMPLE_SHOP_CRAFT_5E.Tool"), icons: [REQUIREMENT_ICONS.tool], entries: tools },
-      { label: _loc("DND5E.Skill"), icons: [REQUIREMENT_ICONS.skill], entries: skills }
-    ] : [{
-      label: null, entries: [...tools, ...skills],
-      icons: [tools.length && REQUIREMENT_ICONS.tool, skills.length && REQUIREMENT_ICONS.skill].filter(Boolean)
-    }];
-    return groups.filter(g => g.entries.length).map(({ label, icons, entries }) => {
+      { label: _loc("SIMPLE_SHOP_CRAFT_5E.Tool"), entries: tools },
+      { label: _loc("DND5E.Skill"), entries: skills }
+    ] : [{ label: _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.Requires"), entries: [...tools, ...skills] }];
+    return groups.filter(g => g.entries.length).map(({ label, entries }) => {
       const satisfied = !needsAll && entries.some(e => e.met);
       const count = (entries.length > 1)
         ? _loc(needsAll ? "SIMPLE_SHOP_CRAFT_5E.CraftStart.AllNeeded" : "SIMPLE_SHOP_CRAFT_5E.CraftStart.OneNeeded")
         : null;
       return {
-        icons, separator: needsAll ? "+" : "/",
-        heading: label ? (count ? `${label} (${count})` : label) : count?.capitalize(),
+        heading: count ? `${label} (${count})` : label,
         entries: entries.map(e => ({
           ...e, dimmed: satisfied && !e.met,
           note: [
@@ -486,8 +509,7 @@ export default class CraftStartDialog extends Dialog5e {
   /* -------------------------------------------- */
 
   /**
-   * Compute the current selection state: resolved target/materials, running value vs. threshold, gold
-   * payments, and tool eligibility. Shared between rendering and the actual start action.
+   * Compute the current selection state, shared by rendering and starting the craft.
    * @returns {Promise<object>}
    */
   async #computeState() {
@@ -542,7 +564,7 @@ export default class CraftStartDialog extends Dialog5e {
       { count, quantities: this.#materialQuantities, paid: this.#paid }
     );
     const {
-      cards, suppliedCP, shortfallCP, materialsMet, requiredMet, goldCP, goldInsufficient
+      cards, suppliedCP, shortfallCP, materialsMet, cardsMet, goldCP, goldInsufficient
     } = recipe.checkGold(actor, stock, { count, thresholdCP, paid: this.#paid });
 
     const { toolStatuses, skillStatuses, eligible } = recipe.checkProficiency(
@@ -551,18 +573,18 @@ export default class CraftStartDialog extends Dialog5e {
 
     const spellChosen = !recipe.spellScroll || !!chosenSpell;
     const unlocked = game.user.isGM || recipe.canCraft(actor);
-    const canStart = !!actor && unlocked && !!targetItem && spellChosen && eligible && requiredMet
+    const canStart = !!actor && unlocked && !!targetItem && spellChosen && eligible && cardsMet
       && materialsMet && !goldInsufficient;
 
     const totalHours = resolveTotalHours(recipe, craftCost, targetItem);
     const hoursPerUse = Math.min(maxHoursPerWorkday(), totalHours);
 
     return {
-      recipe, actor, targetItem, craftCost, cards, freeformItems,
-      suppliedCP, thresholdCP, shortfallCP, materialsMet, goldCP, goldInsufficient,
+      recipe, actor, targetItem, cards, freeformItems,
+      suppliedCP, thresholdCP, shortfallCP, materialsMet, goldCP,
       payValue: this.#paid.has("value"),
       toolStatuses, skillStatuses, canStart, unlocked, totalHours,
-      hoursPerUse, weight, halfPrice, count, requiredMet, eligible, spellChosen, spellOptions, chosenSpell,
+      hoursPerUse, weight, halfPrice, count, cardsMet, eligible, spellChosen, spellOptions, chosenSpell,
       scrollValues
     };
   }
@@ -571,27 +593,50 @@ export default class CraftStartDialog extends Dialog5e {
 /* -------------------------------------------- */
 
 /**
- * Build the cards of the crafting-materials list: one card per option of a material with its stacks nested, grouped
- * if a material has several options, the gold card, and freeform items.
+ * Build the cards of the materials list, one per material, followed by the gold card and the freeform items.
  * @param {object} state  Computed dialog state.
  * @returns {object[]}
  */
 function buildMaterialCards(state) {
   const { ignoreCraftValue } = state.recipe;
   const cards = state.cards.map(card => {
-    const options = card.options.map(line => buildMaterialCard(line, card, { ignoreCraftValue }));
-    return (options.length > 1) ? { options } : options[0];
+    const group = card.options.length > 1;
+    const lanes = card.options.map(line => {
+      const { name, subtitle, tile, rows, rule } = buildMaterialOption(line, card, { ignoreCraftValue });
+      const stacks = rows.filter((row, i) => (i < VISIBLE_STACKS) || (row.selected > 0) || row.payField);
+      const label = (!group || rule) ? { name, subtitle } : null;
+      return {
+        key: `${card.index}-${line.optionIndex}`, tile, label, stacks,
+        moreStacks: rows.filter(row => !stacks.includes(row)),
+        note: (!rows.length && !label) ? _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.MaterialMissing") : null
+      };
+    });
+    const lead = card.options.find(o => o.met)
+      ?? card.options.reduce((a, b) => ((b.suppliedUnits ?? 0) > (a.suppliedUnits ?? 0)) ? b : a);
+    const label = lead.option.currency ? null : `${lead.suppliedUnits}/${lead.quantity}`;
+    return {
+      lanes, inventory: lanes.some(l => l.stacks.length || l.note),
+      progress: (label || card.slotMet) ? { label, met: card.slotMet } : null
+    };
   });
-  if ( state.requiredMet && (state.shortfallCP > 0) ) {
+  if ( state.cardsMet && (state.shortfallCP > 0) ) {
+    const name = _loc("DND5E.CurrencyGP");
     cards.push({
-      virtual: true, img: RecipeMaterial.CURRENCY_ICON, name: _loc("DND5E.CurrencyGP"),
-      price: breakdownCopper(state.shortfallCP),
-      subtitle: _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.GoldCoversValue"),
-      payField: { name: "pay.value", checked: state.payValue }
+      virtual: true,
+      lanes: [{
+        key: "value", label: { name, subtitle: _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.GoldCoversValue") },
+        tile: { img: RecipeMaterial.CURRENCY_ICON, name, price: breakdownCopper(state.shortfallCP) },
+        payField: { name: "pay.value", checked: state.payValue }
+      }]
     });
   }
   for ( const item of state.freeformItems ) {
-    cards.push({ img: item.img, name: item.name, uuid: item.uuid, removable: true, itemId: item.id });
+    cards.push({
+      lanes: [{
+        key: item.id, label: { name: item.name }, tile: { img: item.img, name: item.name, uuid: item.uuid },
+        removable: true, itemId: item.id
+      }]
+    });
   }
   return cards;
 }
@@ -599,32 +644,31 @@ function buildMaterialCards(state) {
 /* -------------------------------------------- */
 
 /**
- * Build the card of an option of a material. Options with a single stack get their stepper on the card, options
- * with more keep the selected stacks and the first few visible and collapse the rest.
- * @param {object} line  Option from the computed dialog state.
- * @param {object} card  Material the option belongs to.
+ * Build the tile and the owned stacks of an option of a material.
+ * @param {RecipeMaterialLine} line           Option from the computed dialog state.
+ * @param {RecipeMaterialCard} card           Material the option belongs to.
  * @param {object} options
  * @param {boolean} options.ignoreCraftValue  Whether the recipe has no material value.
- * @returns {object}
+ * @returns {{ name: string, subtitle: string|null, tile: object, rows: object[], rule: boolean }}
  */
-function buildMaterialCard(line, card, { ignoreCraftValue }) {
+function buildMaterialOption(line, card, { ignoreCraftValue }) {
   const { index, options } = card;
   const { option, item } = line;
-  const alone = options.length === 1;
+  const { img, name, tooltipOverrides, richTooltip } = describeOption(option, item, { ignoreCraftValue });
+  const group = options.length > 1;
+  const tile = { img, name, uuid: item?.uuid ?? null, tooltipOverrides, richTooltip };
   if ( option.currency ) {
+    const price = breakdownCopper(line.costCP);
     return {
-      index, img: option.img || RecipeMaterial.CURRENCY_ICON, name: _loc("DND5E.Currency"),
-      price: breakdownCopper(line.costCP),
-      subtitle: alone ? _loc("SIMPLE_SHOP_CRAFT_5E.GoldPaid") : null,
-      payField: alone ? null : { name: `pay.${index}`, checked: line.paid }
+      name, tile: { ...tile, price }, rule: false,
+      subtitle: group ? null : _loc("SIMPLE_SHOP_CRAFT_5E.GoldPaid"),
+      rows: group ? [{ img, name, richTooltip, price, payField: { name: `pay.${index}`, checked: line.paid } }] : []
     };
   }
   const criteria = option.criteria?.type ? option.criteria : null;
-  const subtypeLabel = criteria?.subtype
-    ? subtypeOptions([criteria.type]).find(o => o.value === criteria.subtype)?.label
-    : null;
   const candidates = line.candidates.map(({ item: stack, ...c }) => ({
-    ...c, id: stack.id, name: stack.name, img: stack.img, uuid: stack.uuid, price: breakdownCopper(c.valueCP)
+    ...c, id: stack.id, name: stack.name, img: stack.img, uuid: stack.uuid, price: breakdownCopper(c.valueCP),
+    index: `${index}:${line.optionIndex}`
   }));
   const availableUnits = candidates.reduce((sum, c) => sum + c.available, 0);
   let subtitle = null;
@@ -638,19 +682,12 @@ function buildMaterialCard(line, card, { ignoreCraftValue }) {
       ? _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.MaterialInsufficient", { owned: availableUnits, required: line.quantity })
       : _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.MaterialMissing");
   }
-  const many = candidates.length > 1;
-  const stacks = many ? candidates.filter((c, i) => (i < VISIBLE_STACKS) || (c.selected > 0)) : [];
   return {
-    index: `${index}:${line.optionIndex}`,
-    img: option.img || (criteria ? "systems/dnd5e/icons/svg/item-choice.svg" : item?.img),
-    name: criteria
-      ? (subtypeLabel ?? _loc(`TYPES.Item.${criteria.type}Pl`))
-      : (item?.name || option.identifier || option.uuid),
-    uuid: item?.uuid ?? null, subtitle,
-    price: (!ignoreCraftValue && (option.value.value != null)) ? [option.value] : null,
-    quantityLabel: `${line.suppliedUnits}/${line.quantity}`,
-    stepper: many ? null : (candidates[0] ?? null),
-    stacks, moreStacks: many ? candidates.filter(c => !stacks.includes(c)) : []
+    name, subtitle, rows: candidates, rule: !!criteria,
+    tile: {
+      ...tile, quantity: line.quantity, dim: group && !candidates.length,
+      price: (!ignoreCraftValue && (option.value.value != null)) ? [option.value] : null
+    }
   };
 }
 
@@ -665,7 +702,7 @@ function startBlocker(state) {
   if ( !state.actor || !state.unlocked || !state.targetItem || state.canStart ) return null;
   if ( !state.eligible ) return _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.RequirementsMissing");
   if ( !state.spellChosen ) return _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.SpellMissing");
-  if ( !state.requiredMet ) return _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.RequiredMissing");
+  if ( !state.cardsMet ) return _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.RequiredMissing");
   if ( !state.materialsMet ) return _loc("SIMPLE_SHOP_CRAFT_5E.CraftStart.ValueMissing");
   return _loc("SIMPLE_SHOP_CRAFT_5E.ShopCart.InsufficientFunds");
 }

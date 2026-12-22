@@ -1,11 +1,15 @@
 import { Recipe, RecipeMaterial } from "../../data/recipe-data.mjs";
 import {
-  applyDropArea, applyLoadingTooltip, identifierWarning, itemRef, itemRefKey, matchIdentifier, openItemSheet,
-  rarityLabel, resolveEntries, resolveMaterialPrice, resolveUnitPrice, subtypeOptions
+  applyDropArea, applyItemTooltip, applyLoadingTooltip, applyRichTooltip, identifierWarning, itemRef, itemRefKey,
+  matchIdentifier, openItemSheet, rarityLabel, resolveEntries, resolveMaterialPrice, resolveUnitPrice, subtypeOptions
 } from "../../utils.mjs";
 import MaterialOptionDialog from "./material-option-dialog.mjs";
 
 const { Application5e } = game.dnd5e.applications.api;
+
+/**
+ * @import { RecipeMaterialOption, RecipeMaterialOptionDescription } from "../../_types.mjs";
+ */
 
 /**
  * Dialog to edit a material of a recipe: its options, of which one has to be supplied. Autosaves on every change.
@@ -98,8 +102,6 @@ export default class MaterialDialog extends Application5e {
   }
 
   /* -------------------------------------------- */
-
-  /* -------------------------------------------- */
   /*  Life-Cycle Handlers                         */
   /* -------------------------------------------- */
 
@@ -116,7 +118,7 @@ export default class MaterialDialog extends Application5e {
   /** @inheritDoc */
   async _onRender(context, options) {
     await super._onRender(context, options);
-    this.element.querySelectorAll(".item-tooltip[data-uuid]").forEach(applyLoadingTooltip);
+    this.element.querySelectorAll(".item-tooltip").forEach(applyOptionTooltip);
     applyDropArea(this.element.querySelector("[data-drop-area]"), event => this.#onDrop(event));
   }
 
@@ -162,7 +164,7 @@ export default class MaterialDialog extends Application5e {
   /* -------------------------------------------- */
 
   /**
-   * Take over the changes made in the form.
+   * Copy the quantities of the form into the draft.
    */
   #collect() {
     const data = foundry.utils.expandObject(new foundry.applications.ux.FormDataExtended(this.form).object);
@@ -174,8 +176,7 @@ export default class MaterialDialog extends Application5e {
   /* -------------------------------------------- */
 
   /**
-   * Save the material and show it.
-   * @returns {Promise<void>}
+   * Save the draft to the recipe and render the dialog.
    */
   async #save() {
     const { recipeId, index } = this.options;
@@ -191,8 +192,7 @@ export default class MaterialDialog extends Application5e {
 
   /**
    * Handle dropping an item onto the dialog.
-   * @param {DragEvent} event
-   * @returns {Promise<void>}
+   * @param {DragEvent} event  Triggering drop event.
    */
   async #onDrop(event) {
     event.preventDefault();
@@ -206,8 +206,7 @@ export default class MaterialDialog extends Application5e {
 
   /**
    * Add items by their UUIDs, skipping the ones the material already has an option for.
-   * @param {string[]} uuids
-   * @returns {Promise<void>}
+   * @param {string[]} uuids  UUIDs of the items to add.
    */
   async #addItems(uuids) {
     this.#collect();
@@ -224,9 +223,9 @@ export default class MaterialDialog extends Application5e {
 
   /**
    * Open the dialog to edit an option. An open dialog is brought to the front.
-   * @param {object} option                 The option.
+   * @param {RecipeMaterialOption} option       Option to edit.
    * @param {object} config
-   * @param {string} config.title           Title of the dialog.
+   * @param {string} config.title               Title of the dialog.
    * @param {Item5e|object|null} [config.item]  The item the option resolves to.
    * @returns {Promise<void>}
    */
@@ -236,8 +235,9 @@ export default class MaterialDialog extends Application5e {
     this.#optionDialog = new MaterialOptionDialog({
       option, window: { title }, ignoreCraftValue: Recipe.get(this.options.recipeId).ignoreCraftValue,
       placeholders: {
-        identifier: item?.system.identifier, price: item ? resolveUnitPrice(item)?.value : undefined, img: item?.img
+        identifier: item?.system.identifier, price: item ? resolveUnitPrice(item)?.value : undefined
       },
+      describe: data => describeOption({ ...data, name: "", img: "" }, item),
       onSubmit: async data => {
         foundry.utils.mergeObject(option, data);
         await this.#save();
@@ -251,7 +251,6 @@ export default class MaterialDialog extends Application5e {
   /**
    * Handle adding a rule option.
    * @this {MaterialDialog}
-   * @returns {Promise<void>}
    */
   static async #addRule() {
     const option = { quantity: 1, criteria: { type: "", subtype: "", rarities: [] } };
@@ -266,7 +265,6 @@ export default class MaterialDialog extends Application5e {
   /**
    * Handle adding a currency option.
    * @this {MaterialDialog}
-   * @returns {Promise<void>}
    */
   static async #addCurrency() {
     const option = { quantity: 1, currency: true, value: { value: 1, denomination: CONFIG.DND5E.defaultCurrency } };
@@ -281,7 +279,6 @@ export default class MaterialDialog extends Application5e {
   /**
    * Handle picking items via the compendium browser.
    * @this {MaterialDialog}
-   * @returns {Promise<void>}
    */
   static async #browse() {
     const selection = await game.dnd5e.applications.CompendiumBrowser.select({
@@ -297,7 +294,6 @@ export default class MaterialDialog extends Application5e {
    * @this {MaterialDialog}
    * @param {Event} event         Triggering click event.
    * @param {HTMLElement} target  Element that was clicked.
-   * @returns {Promise<void>}
    */
   static async #openItemSheet(event, target) {
     const item = await fromUuid(target.dataset.uuid);
@@ -312,7 +308,6 @@ export default class MaterialDialog extends Application5e {
    * @param {Event} event                Triggering submit event.
    * @param {HTMLFormElement} form       The submitted form.
    * @param {FormDataExtended} formData  Data from the form.
-   * @returns {Promise<void>}
    */
   static async #onSubmit(event, form, formData) {
     this.#collect();
@@ -323,39 +318,46 @@ export default class MaterialDialog extends Application5e {
 /* -------------------------------------------- */
 
 /**
- * Describe an option of a material for the editor: how it is shown as a row or card.
- * @param {object} option                  Option of a material.
- * @param {Item5e|object|null} item        The item the option resolves to.
+ * Describe an option of a material for display.
+ * @param {RecipeMaterialOption} option               Option of a material.
+ * @param {Item5e|object|null} item                   The item the option resolves to.
  * @param {object} [options]
  * @param {boolean} [options.ignoreCraftValue=false]  Whether the recipe has no material value.
- * @returns {{ img: string, name: string, uuid: string|null, subtitle: string|null, price: object[]|null,
- *   warning: boolean, warningTooltip?: string }}
+ * @returns {RecipeMaterialOptionDescription}
  */
 export function describeOption(option, item, { ignoreCraftValue=false }={}) {
   const unit = resolveMaterialPrice(option, item);
   const price = (!ignoreCraftValue && (unit?.value != null)) ? [unit] : null;
+  const rich = described => ({
+    ...described, richTooltip: JSON.stringify({
+      name: described.name, img: described.img, subtitle: described.subtitle, price: described.price?.[0]
+    })
+  });
   if ( option.currency ) {
-    return {
-      img: option.img || RecipeMaterial.CURRENCY_ICON, name: _loc("DND5E.Currency"), uuid: null, subtitle: null,
+    return rich({
+      img: option.img || RecipeMaterial.CURRENCY_ICON, name: option.name || _loc("DND5E.Currency"), uuid: null,
+      subtitle: null,
       price: [{
         value: option.value?.value ?? 0, denomination: option.value?.denomination ?? CONFIG.DND5E.defaultCurrency
       }]
-    };
+    });
   }
   if ( option.criteria ) {
     const { type, subtype, rarities } = option.criteria;
     const subtypeLabel = subtype ? subtypeOptions([type]).find(o => o.value === subtype)?.label : null;
-    return {
+    return rich({
       img: option.img || "systems/dnd5e/icons/svg/item-choice.svg",
-      name: type ? (subtypeLabel ?? _loc(`TYPES.Item.${type}Pl`)) : _loc("SIMPLE_SHOP_CRAFT_5E.MaterialRule"),
+      name: option.name
+        || (type ? (subtypeLabel ?? _loc(`TYPES.Item.${type}Pl`)) : _loc("SIMPLE_SHOP_CRAFT_5E.MaterialRule")),
       uuid: null,
       subtitle: Array.from(rarities ?? [], rarityLabel).join(", ") || _loc("SIMPLE_SHOP_CRAFT_5E.MaterialRule"), price,
       warning: !type, warningTooltip: type ? undefined : _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialCriteriaTypeRequired")
-    };
+    });
   }
   if ( !item ) {
     return {
-      img: "icons/svg/hazard.svg", name: option.identifier || option.uuid || _loc("SIMPLE_SHOP_CRAFT_5E.Unknown"),
+      img: "icons/svg/hazard.svg",
+      name: option.name || option.identifier || option.uuid || _loc("SIMPLE_SHOP_CRAFT_5E.Unknown"),
       uuid: null, subtitle: option.identifier || null, price: null, warning: true,
       warningTooltip: _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.UnresolvedWarning")
     };
@@ -364,8 +366,29 @@ export function describeOption(option, item, { ignoreCraftValue=false }={}) {
     missing: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.NoIdentifierWarning",
     shared: "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.SharedIdentifierWarning"
   });
-  return {
-    img: option.img || item.img, name: item.name, uuid: item.uuid, subtitle: matchIdentifier(option, item) || null,
-    price, warning: !!warningTooltip, warningTooltip
+  const overrides = {
+    name: option.name, img: option.img,
+    price: (!ignoreCraftValue && (option.value?.value != null)) ? option.value : null
   };
+  return {
+    img: option.img || item.img, name: option.name || item.name, uuid: item.uuid,
+    subtitle: matchIdentifier(option, item) || null, price, warning: !!warningTooltip, warningTooltip,
+    tooltipOverrides: Object.values(overrides).some(Boolean) ? JSON.stringify(overrides) : null
+  };
+}
+
+/* -------------------------------------------- */
+
+/**
+ * Wire the tooltip of an option onto an element: the one of its item, with the name, icon and value of the option if
+ * they are replaced, or the one of its rule or currency.
+ * @param {HTMLElement} el  Element with a `data-uuid` and optionally the `data-overrides` of its option, or the
+ *   `data-rich` content of a rule or currency.
+ */
+export function applyOptionTooltip(el) {
+  applyLoadingTooltip(el);
+  if ( el.dataset.rich ) applyRichTooltip(el, JSON.parse(el.dataset.rich));
+  else if ( el.dataset.overrides ) {
+    fromUuid(el.dataset.uuid).then(item => item && applyItemTooltip(el, item, JSON.parse(el.dataset.overrides)));
+  }
 }

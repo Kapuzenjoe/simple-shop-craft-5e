@@ -17,14 +17,14 @@
 <fieldset class="material-section" data-drop-area>
     <legend>{{ localize "DND5E.Materials" }}</legend>
     <p class="hint">{{ localize "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialsHint" }}</p>
-    <ul class="form-grid form-grid-50 unlist">
+    <ul class="material-cards unlist">
         {{#each materialRows}}
         {{> "modules/simple-shop-craft-5e/templates/craft/recipe-sheet/material-card.hbs" this }}
         {{/each}}
-        <li class="material-card card empty">
-            <button type="button" class="unbutton roboto-upper" data-action="addMaterial"
-                    data-tooltip="{{ localize 'SIMPLE_SHOP_CRAFT_5E.RecipeEditor.DropMaterialHint' }}">
-                <i class="fas fa-plus" inert></i> {{ localize "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.AddMaterial" }}
+        <li class="material-card empty">
+            <button type="button" class="unbutton" data-action="addMaterial" data-tooltip
+                    aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.RecipeEditor.AddMaterial' }}">
+                <i class="fas fa-plus" inert></i>
             </button>
         </li>
     </ul>

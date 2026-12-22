@@ -6,53 +6,58 @@
 <p class="hint warning">{{ localize "SIMPLE_SHOP_CRAFT_5E.ShopManager.Recipes.Locked" }}</p>
 {{else}}
 
-<div class="craft-header">
-    <img class="gold-icon" src="{{ targetItem.img }}" alt="{{ targetItem.name }}">
-    <div class="craft-requires flexcol">
-        {{#each requirementGroups}}
-        <div class="requirement-group">
-            <span class="requirement-icon hint"
-                  data-tooltip="{{#if this.heading}}{{ this.heading }}{{else}}{{ localize 'SIMPLE_SHOP_CRAFT_5E.CraftStart.Requires' }}{{/if}}">
-                {{#each this.icons}}
-                {{#unless @first}}<span class="separator">{{ ../separator }}</span>{{/unless}}
-                {{ dnd5e-icon this }}
-                {{/each}}
-            </span>
-            <ul class="pills">
-                {{#each this.entries}}
-                <li class="pill{{#if this.met}} green{{else if this.dimmed}}{{else}} maroon{{/if}}"
-                    {{#if this.note}}data-tooltip="{{ this.note }}"{{/if}}>
-                    <i class="fa-solid {{#if this.met}}fa-check{{else}}fa-xmark{{/if}}" inert></i>
-                    {{ this.label }}
-                </li>
-                {{/each}}
-            </ul>
-        </div>
-        {{#if this.atLeastOne}}
-        <p class="hint">{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.AtLeastOne" }}</p>
-        {{/if}}
-        {{/each}}
-        <div class="craft-meta">
-            <span class="hint">
-                {{#if (gt recipe.targetQuantity 1)}}{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.Makes" quantity=recipe.targetQuantity }} &middot; {{/if}}
-                <i class="fa-solid fa-clock" inert></i> {{ duration }}
-            </span>
-            {{#if count}}
-            <label class="craft-count hint" data-tooltip="{{ localize 'DND5E.Quantity' }}">
-                <i class="fa-solid fa-layer-group" inert></i>
-                <input type="number" name="count" value="{{ count }}" min="1" step="1">
-            </label>
-            {{/if}}
-            {{#if workshop}}
-            <label class="workshop hint" data-tooltip="{{ localize 'SIMPLE_SHOP_CRAFT_5E.CraftStart.WorkshopAccess' }}">
-                <i class="fa-solid fa-warehouse" inert></i>
-                <dnd5e-checkbox name="workshopClaimed" {{ checked workshop.checked }}
-                                aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.CraftStart.WorkshopAccess' }}"></dnd5e-checkbox>
-            </label>
+<fieldset class="craft-header">
+    <legend>{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.Recipe" }}</legend>
+    <div class="craft-header-body">
+        {{#if targetTile}}{{> "modules/simple-shop-craft-5e/templates/shared/material-tile.hbs" targetTile }}{{/if}}
+        <div class="craft-info">
+            {{#each requirementGroups}}
+            <div class="craft-cell">
+                <span class="label">{{ this.heading }}</span>
+                <ul class="pills">
+                    {{#each this.entries}}
+                    <li class="pill{{#if this.met}} green{{else if this.dimmed}}{{else}} maroon{{/if}}"
+                        {{#if this.note}}data-tooltip="{{ this.note }}"{{/if}}>
+                        <i class="fa-solid {{#if this.met}}fa-check{{else}}fa-xmark{{/if}}" inert></i>
+                        {{ this.label }}
+                    </li>
+                    {{/each}}
+                </ul>
+                {{#if this.atLeastOne}}
+                <p class="hint">{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.AtLeastOne" }}</p>
+                {{/if}}
+            </div>
+            {{/each}}
+            {{#if (or count workshop)}}
+            <div class="craft-row">
+                {{#if count}}
+                <div class="craft-cell">
+                    <span class="label">{{ localize "DND5E.Quantity" }}</span>
+                    <div class="quantity">
+                        <a class="adjustment-button always-interactive" data-action="stepCount" data-step="-1"
+                           aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopEditor.DecreaseQuantity' }}">
+                            <i class="fa-solid fa-minus" inert></i>
+                        </a>
+                        <span class="value">{{ count }}</span>
+                        <a class="adjustment-button always-interactive" data-action="stepCount" data-step="1"
+                           aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopEditor.IncreaseQuantity' }}">
+                            <i class="fa-solid fa-plus" inert></i>
+                        </a>
+                    </div>
+                </div>
+                {{/if}}
+                {{#if workshop}}
+                <label class="craft-cell">
+                    <span class="label">{{ localize "SIMPLE_SHOP_CRAFT_5E.CraftStart.WorkshopAccess" }}</span>
+                    <dnd5e-checkbox name="workshopClaimed" {{ checked workshop.checked }}
+                                    aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.CraftStart.WorkshopAccess' }}"></dnd5e-checkbox>
+                </label>
+                {{/if}}
+            </div>
             {{/if}}
         </div>
     </div>
-</div>
+</fieldset>
 {{#unless targetItem}}
 <p class="hint error">{{ localize "SIMPLE_SHOP_CRAFT_5E.ShopEditor.SuppressedNotFound" }}</p>
 {{/unless}}

@@ -83,7 +83,7 @@
                 {{/each}}
             </select>
             <div class="player-area-actions">
-                {{#if actor.system.skills}}
+                {{#if (and actor.system.skills shop.haggleSkills.length)}}
                 <button type="button" class="gold-button always-interactive" data-action="haggle" data-tooltip
                         aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopEditor.Haggling' }}">
                     <i class="fa-solid fa-handshake" inert></i>

@@ -1,5 +1,12 @@
-<li class="material-card card" data-index="{{ index }}" data-id="{{ index }}">
-    {{> "modules/simple-shop-craft-5e/templates/shared/material-name.hbs" this }}
+<li class="material-card" data-index="{{ index }}">
+    <ol class="material-options unlist">
+        {{#each options}}
+        <li class="material-option">
+            {{#unless @first}}<span class="separator" role="presentation">{{ localize "DND5E.FILTER.Operator.Or" }}</span>{{/unless}}
+            {{> "modules/simple-shop-craft-5e/templates/shared/material-tile.hbs" this edit=true }}
+        </li>
+        {{/each}}
+    </ol>
     <button type="button" class="unbutton config-button" data-context-menu
             aria-label="{{ localize 'DND5E.AdditionalControls' }}">
         <i class="fa-solid fa-ellipsis-vertical" inert></i>

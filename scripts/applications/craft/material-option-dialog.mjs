@@ -10,8 +10,9 @@ const { Application5e } = game.dnd5e.applications.api;
  * @param {object} options
  * @param {object} options.option                    Option to edit.
  * @param {boolean} [options.ignoreCraftValue=false]  Whether the recipe has no material value.
- * @param {{ identifier?: string, price?: number, img?: string }} [options.placeholders]  Values of the item the
- *   option uses.
+ * @param {{ identifier?: string, price?: number }} [options.placeholders]  Values of the item the option uses.
+ * @param {(option: object) => { name: string, img: string }} options.describe  Gets the name and icon the option
+ *   has without an override.
  * @param {(option: object) => Promise<void>|void} options.onSubmit  Callback receiving the edited option, without
  *   its quantity.
  */
@@ -34,6 +35,7 @@ export default class MaterialOptionDialog extends Application5e {
     option: null,
     ignoreCraftValue: false,
     placeholders: {},
+    describe: null,
     onSubmit: null
   };
 
@@ -58,10 +60,16 @@ export default class MaterialOptionDialog extends Application5e {
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
     context.legend = this.options.window.title;
+    const schema = RecipeMaterial.schema.fields.options.element.fields;
+    const { name, img } = this.options.describe(this.#option);
     context.fields = [
       {
-        field: RecipeMaterial.schema.fields.options.element.fields.img, name: "img", value: this.#option.img,
-        label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.Icon"), placeholder: this.options.placeholders.img
+        field: schema.name, name: "name", value: this.#option.name, label: _loc("DOCUMENT.FIELDS.name.label"),
+        placeholder: name
+      },
+      {
+        field: schema.img, name: "img", value: this.#option.img,
+        label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.Icon"), placeholder: img
       },
       ...this.#getFields()
     ];
@@ -78,13 +86,19 @@ export default class MaterialOptionDialog extends Application5e {
     const option = this.#option;
     const { ignoreCraftValue, placeholders } = this.options;
     const schema = RecipeMaterial.schema.fields.options.element.fields;
-    const value = (label, placeholder) => currencyValueField({
-      label, placeholder, field: schema.value, valueName: "value.value", value: option.value?.value,
+    const value = (label, placeholder, hint) => currencyValueField({
+      label, hint, placeholder, field: schema.value, valueName: "value.value", value: option.value?.value,
       denominationName: "value.denomination", denomination: option.value?.denomination
     });
     if ( option.currency ) return [value(_loc("DND5E.Amount"))];
     if ( !option.criteria ) {
       return [
+        ...(option.uuid ? [{
+          field: schema.uuid, name: "uuid", value: option.uuid,
+          label: _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialUuid"),
+          hint: _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialUuidHint"),
+          input: (field, config) => foundry.applications.fields.createTextInput({ ...config, readonly: true })
+        }] : []),
         {
           field: schema.identifierOverride, name: "identifierOverride", value: option.identifierOverride,
           placeholder: placeholders.identifier, label: _loc("DND5E.Identifier"),
@@ -107,7 +121,8 @@ export default class MaterialOptionDialog extends Application5e {
       },
       ...(subtypes.length ? [{
         field: schema.criteria.fields.subtype, name: "criteria.subtype", value: subtype,
-        label: _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialCriteriaSubtype"), options: [any, ...subtypes]
+        label: _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialCriteriaSubtype"),
+        options: [{ ...any, value: "" }, ...subtypes]
       }] : []),
       ...(type ? [{
         field: schema.criteria.fields.rarities, name: "criteria.rarities", label: _loc("DND5E.Rarity"),
@@ -120,7 +135,7 @@ export default class MaterialOptionDialog extends Application5e {
             .map(([value, label]) => ({ value, label: label.capitalize() }))
         ]
       }] : []),
-      value(_loc("DND5E.Price"))
+      value(_loc("DND5E.Price"), undefined, _loc("SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialRuleValueHint"))
     ];
   }
 
@@ -139,7 +154,7 @@ export default class MaterialOptionDialog extends Application5e {
   /* -------------------------------------------- */
 
   /**
-   * Take over the changes made in the form.
+   * Copy the values of the form into the option.
    * @param {object} [object]  Data of the form. Defaults to the current state of the form.
    */
   #collect(object=new foundry.applications.ux.FormDataExtended(this.form).object) {
@@ -165,7 +180,6 @@ export default class MaterialOptionDialog extends Application5e {
    * @param {Event} event                Triggering submit event.
    * @param {HTMLFormElement} form       The submitted form.
    * @param {FormDataExtended} formData  Data from the form.
-   * @returns {Promise<void>}
    */
   static async #onSubmit(event, form, formData) {
     this.#collect(formData.object);

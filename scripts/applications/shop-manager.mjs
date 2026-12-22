@@ -309,12 +309,11 @@ export default class ShopManager extends Application5e {
           materialValueCP,
           materialValueDisplay: recipe.ignoreCraftValue ? null : breakdownCopper(materialValueCP),
           durationDisplay: formatDuration(resolveTotalHours(recipe, craftCosts[index], item)),
-          craftStatus: checks[index]?.status ?? null,
-          statusTooltip: (checks[index]?.reasons ?? []).map(key => _loc(Recipe.BLOCKER_LABELS[key])).join("\n")
+          unavailable: checks[index] === false
         };
       })
       .toSorted((a, b) => a.displayName.localeCompare(b.displayName))
-      .filter(row => !this.#craftableOnly || (row.craftStatus !== "blocked"));
+      .filter(row => !this.#craftableOnly || !row.unavailable);
     let total = 0;
     const toolCounts = new Map();
     for ( const row of recipeRows ) {
@@ -462,7 +461,6 @@ export default class ShopManager extends Application5e {
         this.render({ parts: ["recipes"] });
       });
       htmlElement.querySelector(".tool-chips")?.addEventListener("click", event => {
-        // "Any" is exclusive: it clears the selection, and deselecting the last tool restores it
         const { tool } = event.target.closest("[data-tool]")?.dataset ?? {};
         if ( !tool ) return;
         if ( tool === ANY_VALUE ) this.#toolFilter = new Set();

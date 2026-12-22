@@ -7,6 +7,7 @@ import { isEmberActive } from "./integrations/ember.mjs";
 
 /**
  * @import Recipe from "./data/recipe-data.mjs";
+ * @import { RecipeMaterialOption } from "./_types.mjs";
  */
 
 /* -------------------------------------------- */
@@ -92,7 +93,7 @@ export function resolveTotalHours(recipe, craftCost, targetItem) {
 /**
  * Resolve a recipe's crafting cost: `CONFIG.DND5E.crafting.scrolls[level]` for a spell-scroll recipe,
  * otherwise `getCraftCost()` of the resolved target item.
- * @param {Recipe} recipe
+ * @param {Recipe} recipe           Recipe to resolve the cost of.
  * @param {Item5e|null} targetItem  The recipe's resolved target item, if any.
  * @returns {Promise<{ days: number, gold: number }|null>}
  */
@@ -253,7 +254,7 @@ export function goldPoolCurrencies() {
 /* -------------------------------------------- */
 
 /**
- * Convert a value in a given denomination to a whole number of copper pieces. 
+ * Convert a value in a given denomination to a whole number of copper pieces, at least 1 for a positive value.
  * @param {number} value
  * @param {string} [denomination="gp"]
  * @returns {number}
@@ -274,9 +275,7 @@ export function toCopper(value, denomination="gp") {
  * @returns {boolean}
  */
 function isManualRecoveryActive() {
-  if ( !game.settings.settings.has("dnd5e.calendarConfig") ) return true;
   const cfg = game.settings.get("dnd5e", "calendarConfig");
-  if ( !("dailyRecovery" in cfg) ) return true;
   return !cfg.enabled || cfg.manualRecovery;
 }
 
@@ -337,7 +336,7 @@ export function selectableActors({ includeParty=false }={}) {
 /* -------------------------------------------- */
 
 /**
- * The actor acting by default: the character assigned to the current user if it is selectable, otherwise the
+ * Determine the actor acting by default: the character assigned to the current user if it is selectable, otherwise the
  * first selectable character by name. A GM acts as no actor by default.
  * @param {Actor5e[]} actors  Actors selectable by the current user, as returned by {@link selectableActors}.
  * @returns {Actor5e|null}
@@ -439,6 +438,7 @@ export async function preloadHandlebarsTemplates() {
     "modules/simple-shop-craft-5e/templates/shared/fieldlist.hbs",
     "modules/simple-shop-craft-5e/templates/shared/item-table.hbs",
     "modules/simple-shop-craft-5e/templates/shared/material-name.hbs",
+    "modules/simple-shop-craft-5e/templates/shared/material-tile.hbs",
     "modules/simple-shop-craft-5e/templates/shared/rich-tooltip.hbs",
     "modules/simple-shop-craft-5e/templates/shared/stepper.hbs",
     "modules/simple-shop-craft-5e/templates/shared/type-filter.hbs",
@@ -483,12 +483,12 @@ export function itemRarity(item) {
 /* -------------------------------------------- */
 
 /**
- * Localized name of a rarity.
+ * Get the localized name of a rarity.
  * @param {string} rarity  Rarity key, or `""` for mundane items.
  * @returns {string}
  */
 export function rarityLabel(rarity) {
-  return rarity ? CONFIG.DND5E.itemRarity[rarity].capitalize()
+  return rarity ? (CONFIG.DND5E.itemRarity[rarity]?.capitalize() ?? rarity)
     : _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.GenerateItemMundane");
 }
 
@@ -539,16 +539,12 @@ export function findStack(actor, item) {
 /* -------------------------------------------- */
 
 /**
- * Stable key identifying the item of an entry — its matching identifier, otherwise its `uuid`, or a composite
- * of the type/subtype criteria for criteria-based entries.
- * @param {{ identifier?: string, uuid?: string, criteria?: object }} entry  The entry to identify.
- * @param {Item5e|object|null} [item]                                         The item the entry resolves to.
+ * Stable key identifying the item of an entry — its matching identifier, otherwise its `uuid`.
+ * @param {{ identifier?: string, uuid?: string }} entry  The entry to identify.
+ * @param {Item5e|object|null} [item]                     The item the entry resolves to.
  * @returns {string}
  */
 export function itemRefKey(entry, item) {
-  if ( entry.criteria?.type ) {
-    return `criteria:${entry.criteria.type}:${entry.criteria.subtype || ""}`;
-  }
   return matchIdentifier(entry, item) || entry.uuid;
 }
 
@@ -873,9 +869,9 @@ export function resolveUnitPrice(item, { fallback=true, bundleSize=resolveBundle
 /* -------------------------------------------- */
 
 /**
- * Resolve the value credited per unit of a recipe material: its own value, otherwise the price of its item.
- * @param {object} entry
- * @param {Item5e|object|null} item  The item the entry resolves to.
+ * Resolve the value credited per unit of a material option: its own value, otherwise the price of its item.
+ * @param {RecipeMaterialOption} entry  Option of a material.
+ * @param {Item5e|object|null} item     The item the option resolves to.
  * @returns {{ value: number, denomination: string }|null}
  */
 export function resolveMaterialPrice(entry, item) {
@@ -1162,6 +1158,31 @@ export async function applyRichTooltip(el, data) {
     "modules/simple-shop-craft-5e/templates/shared/rich-tooltip.hbs", { ...data, description }
   );
   el.dataset.tooltipClass = "dnd5e2 dnd5e-tooltip item-tooltip document-tooltip";
+  el.dataset.tooltipDirection ??= "LEFT";
+}
+
+/* -------------------------------------------- */
+
+/**
+ * Wire the rich tooltip of an item onto an element, showing the name, icon and price that differ from the item's own.
+ * Without any, an element with a `data-uuid` keeps its loading tooltip.
+ * @param {HTMLElement} el                                                  Element to wire the tooltip onto.
+ * @param {Item5e|object} item                                              Item the tooltip shows.
+ * @param {object} [overrides]
+ * @param {string} [overrides.name]                                         Name shown instead of the item's own.
+ * @param {string} [overrides.img]                                          Icon shown instead of the item's own.
+ * @param {{ value: number, denomination: string }|null} [overrides.price]  Price shown instead of the item's own.
+ */
+export async function applyItemTooltip(el, item, { name, img, price }={}) {
+  if ( typeof item.richTooltip !== "function" ) return;
+  const changes = { ...(name && { name }), ...(img && { img }), ...(price && { system: { price } }) };
+  const changed = !foundry.utils.isEmpty(changes);
+  if ( !changed && el.dataset.uuid ) return;
+  const source = (typeof item.clone === "function") ? item : await fromUuid(item.uuid);
+  const result = await (changed ? source?.clone(changes) : source)?.richTooltip();
+  if ( !result ) return;
+  el.dataset.tooltipHtml = result.content;
+  el.dataset.tooltipClass = result.classes.join(" ");
   el.dataset.tooltipDirection ??= "LEFT";
 }
 

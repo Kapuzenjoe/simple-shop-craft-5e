@@ -1,7 +1,9 @@
 <li class="item" data-id="{{ index }}">
     <div class="item-row">
         <div class="item-name item-tooltip{{#if uuid}} rollable{{/if}}"
-             {{#if uuid}}data-action="openItemSheet" data-uuid="{{ uuid }}" role="button" aria-label="{{ name }}"{{/if}}>
+             {{#if uuid}}data-action="openItemSheet" data-uuid="{{ uuid }}" role="button" aria-label="{{ name }}"
+             {{#if tooltipOverrides}}data-overrides="{{ tooltipOverrides }}"{{/if}}{{/if}}
+             {{#if richTooltip}}data-rich="{{ richTooltip }}"{{/if}}>
             {{> "modules/simple-shop-craft-5e/templates/shared/item-avatar-name.hbs"
                 img=img name=name subtitle=subtitle }}
             {{#if warning}}<i class="fa-solid fa-triangle-exclamation error" data-tooltip="{{ warningTooltip }}"></i>{{/if}}

@@ -1,4 +1,4 @@
-<li class="item{{#if targetMissing}} suppressed{{/if}}{{#if (eq craftStatus "blocked")}} unavailable{{/if}}"
+<li class="item{{#if targetMissing}} suppressed{{/if}}{{#if unavailable}} unavailable{{/if}}"
     data-id="{{ recipe._id }}" data-recipe-id="{{ recipe._id }}"
     data-name="{{ displayName }}" data-type="{{ type }}" data-material-value="{{ materialValueCP }}"
     {{#if targetMissing}}{{#unless @root.isGM}}hidden{{/unless}}{{/if}}>
@@ -12,12 +12,9 @@
             <i class="fa-solid fa-triangle-exclamation error"
                data-tooltip="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopEditor.SuppressedNotFound' }}"></i>
             {{/if}}
-            {{#if (eq craftStatus "blocked")}}
-            <i class="fa-solid fa-triangle-exclamation warning" data-tooltip="{{ statusTooltip }}"
-               data-tooltip-class="simple-shop-craft-5e stacked-tooltip"></i>
-            {{else if (eq craftStatus "gold")}}
-            <i class="fa-solid fa-coins info"
-               data-tooltip="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopManager.Recipes.WithGold' }}"></i>
+            {{#if unavailable}}
+            <i class="fa-solid fa-triangle-exclamation warning"
+               data-tooltip="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopManager.Recipes.Unavailable' }}"></i>
             {{/if}}
         </div>
         <div class="item-detail item-materialValue{{#unless materialValueDisplay}} empty{{/unless}}">
