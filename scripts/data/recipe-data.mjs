@@ -188,8 +188,8 @@ export class Recipe extends SettingCollectionMixin(foundry.abstract.DataModel, S
   /* -------------------------------------------- */
 
   /** @inheritDoc */
-  static _migrateData(source) {
-    super._migrateData(source);
+  static migrateData(source) {
+    source = super.migrateData(source);
     Recipe.#migrateUnlockMode(source);
     return source;
   }
@@ -389,7 +389,7 @@ export class Recipe extends SettingCollectionMixin(foundry.abstract.DataModel, S
       const result = { ...line, quantity };
       if ( option.currency ) {
         result.costCP = toCopper(option.value.value ?? 0, option.value.denomination) * count;
-        result.paid = paid.has(String(index)) || (entry.options.length === 1);
+        result.paid = paid.has(String(index)) || (lines.filter(l => l.index === index).length === 1);
         result.met = result.paid;
         result.supplyCP = result.paid ? result.costCP : 0;
       } else {
@@ -406,15 +406,15 @@ export class Recipe extends SettingCollectionMixin(foundry.abstract.DataModel, S
       ...card, slotMet: card.options.some(o => o.met), supplyCP: Math.max(...card.options.map(o => o.supplyCP))
     }));
     const currencyCP = cards.flatMap(c => c.options).filter(o => o.paid).reduce((sum, o) => sum + o.costCP, 0);
-    const baseCP = cards.reduce((sum, c) => sum + c.supplyCP, 0)
-      + freeform.reduce((sum, stack) => sum + stack.valueCP, 0);
+    const baseCP = toCopper(cards.reduce((sum, c) => sum + c.supplyCP, 0)
+      + freeform.reduce((sum, stack) => sum + stack.valueCP, 0), "cp");
     const shortfallCP = this.ignoreCraftValue ? 0 : Math.max(0, thresholdCP - baseCP);
-    const dynamicCP = paid.has("value") ? shortfallCP : 0;
-    const suppliedCP = baseCP + dynamicCP;
-    const materialsMet = this.ignoreCraftValue || (suppliedCP >= thresholdCP);
     const cardsMet = cards.every(c => c.slotMet);
+    const dynamicCP = (cardsMet && paid.has("value")) ? shortfallCP : 0;
+    const suppliedCP = toCopper(baseCP + dynamicCP, "cp");
+    const materialsMet = this.ignoreCraftValue || (suppliedCP >= thresholdCP);
 
-    const goldCP = currencyCP + dynamicCP;
+    const goldCP = (currencyCP + dynamicCP).toNearest(1, "floor");
     const goldInsufficient = !!actor && (goldCP > 0) && !canAffordCP(actor, goldCP);
 
     return { cards, suppliedCP, shortfallCP, materialsMet, cardsMet, goldCP, goldInsufficient };
@@ -430,11 +430,12 @@ export class Recipe extends SettingCollectionMixin(foundry.abstract.DataModel, S
    * @returns {Promise<boolean>}
    */
   async checkCraft(actor, { thresholdCP }) {
-    const stock = this.allocateStock(await this.checkStock(actor));
+    const { lines, freeform } = await this.checkStock(actor);
+    lines.sort((a, b) => !!a.option.criteria?.type - !!b.option.criteria?.type);
+    const stock = this.allocateStock({ lines, freeform });
     const { cards } = this.checkGold(actor, stock, { thresholdCP, paid: new Set() });
-    const paid = new Set(cards
-      .flatMap(card => (!card.slotMet && card.options.some(o => o.currency)) ? [String(card.index)] : []));
-    if ( !this.allowFreeformMaterials ) paid.add("value");
+    const paid = new Set(["value", ...cards
+      .flatMap(card => (!card.slotMet && card.options.some(o => o.option.currency)) ? [String(card.index)] : [])]);
     const { cardsMet, goldInsufficient } = this.checkGold(actor, stock, { thresholdCP, paid });
     return cardsMet && !goldInsufficient && this.checkProficiency(actor, { workshopClaimed: true }).eligible;
   }
@@ -454,7 +455,7 @@ export class Recipe extends SettingCollectionMixin(foundry.abstract.DataModel, S
       .reduce((sum, [denom, value]) => sum + toCopper(value ?? 0, denom), 0);
     const scale = this.targetQuantity / resolveBundleSize(targetItem);
     if ( explicit > 0 ) return Math.ceil(explicit * scale);
-    return craftCost ? toCopper(craftCost.gold * scale, "gp") : 0;
+    return craftCost ? toCopper(craftCost.gold * scale, "gp").toNearest(1, "floor") : 0;
   }
 }
 

@@ -98,16 +98,16 @@ export const SETTLEMENT_CAPS = {
 };
 
 /**
- * Suggested default max stock per item type for newly created shops, editable per shop afterward.
- * @type {Record<string, number>}
+ * Suggested default stock formula per item type for newly created shops, editable per shop afterward.
+ * @type {Record<string, string>}
  */
 export const DEFAULT_STOCK_BY_TYPE = {
-  weapon: 2,
-  equipment: 2,
-  tool: 2,
-  consumable: 5,
-  loot: 3,
-  container: 1
+  weapon: "1d3",
+  equipment: "1d3",
+  tool: "1d3",
+  consumable: "2d4",
+  loot: "1d6",
+  container: "1d2"
 };
 
 /**

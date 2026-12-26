@@ -2,7 +2,7 @@
 
 ## 1.3.0
 
-This update focuses on clearer crafting and simpler material management, with a tidier layout for the Craft tab, the Start Craft dialog and the recipe editor, and each material shown with its alternatives on one card.
+This update focuses on clearer crafting, simpler material management and a more intuitive shop stock. The Craft tab has a tidier layout, and shops can now restock with dice formulas.
 
 - Added tool chips to the Craft tab for filtering the recipes by tool.
 - Added choosing the skills allowed for haggling and a fixed haggling DC per shop in the Vendor Settings.
@@ -18,6 +18,13 @@ This update focuses on clearer crafting and simpler material management, with a 
 - Fixed the Start Craft dialog sending the craft request twice when the button is double-clicked.
 - Fixed the tooltip of an item in the Buy tab ignoring the icon and price set in its Item Settings.
 - Fixed a crafting session with assistants being cancelled after charging hours to the assistants when one of them had been deleted.
+- Fixed selling and crafting values being rounded for every single piece instead of for the whole amount, which overpaid for cheap items sold in bundles.
+- Fixed a free line in the shopping cart showing -0 GP instead of 0 GP.
+- Fixed the Players dialog deleting a discount or haggling cooldown added while it was open.
+- Fixed haggling rolling without a connected GM, which did not start the cooldown.
+- Fixed a consumable dragged from a compendium creating a second stack next to the same one bought in a shop or crafted.
+- Fixed the shop window not updating when the chosen character's items or money change.
+- Fixed the shopping cart staying open after closing the shop.
 - Reworked the materials of a recipe:
   - Added a quantity, a crafting value, an icon and a name for every option of a material, and limiting a material rule to one or more rarities.
   - Added editing a material from the menu of its card, in one dialog for its items, rules and currency.
@@ -34,6 +41,15 @@ This update focuses on clearer crafting and simpler material management, with a 
   - Changed the material value in the Start Craft dialog to be shown as a chip below the materials.
   - Changed the Start Craft dialog to offer gold for the missing material value as a card once all materials are supplied.
   - Changed choosing the acting character for crafting from the Start Craft dialog to the Craft tab.
+- Reworked the stock of shops to be more intuitive and easier to read:
+  - Added dice formulas such as 1d4 for the Restock To of items and the default stock of shops, rolled when an item is added and on every restock.
+  - Added a button in the Stock column for restocking a single item.
+  - Changed the default stock of new shops from fixed numbers to dice formulas.
+  - Changed adding an item to a shop to copy the default stock of its type into the item, so later changes to the shop's default no longer affect it.
+  - Changed new shops to restock on the first weekday of the calendar by default.
+  - Changed the Stock column to show only the current stock, without the max stock.
+  - Changed the Vendor Settings and Configure Defaults to show the default stock as the default for new items, with hints explaining how restocking works.
+  - Renamed the restock modes to Restocks, Doesn't Restock, and Unlimited, and Max Stock to Restock To.
 - Renamed the Material Value column of the Craft tab to Cost.
 - Renamed From Gold to Paid in Gold on the craft chat card.
 

@@ -118,12 +118,13 @@ opening hours. Prices holds its modifiers and Settlement Cap. Money & Stock hold
 it buys, the default stock for new items, and the Restock Days. Each item has its own Item Settings, which
 the GM opens with the pencil button in Edit mode or from the item's menu.
 
-- **Stock modes.** Each item has Normal Stock, Unlimited Stock, or Exclude from Stock, set in its Item
-  Settings. Excluded items keep their count but never restock, for the one-of-a-kind piece.
-- **Current stock.** The GM changes the current stock of an item right in the Stock column, in any mode.
-- **Default stock.** New items start with a max stock set per item type. The Magical Items rule decides
-  which magic items skip that default and start excluded instead. Any item can still set its own Max Stock
-  in its Item Settings.
+- **Restock modes.** Each item is set to Restocks, Doesn't Restock, or Unlimited in its Item Settings. An item
+  that doesn't restock sells until it's gone, for the one-of-a-kind piece.
+- **Current stock.** The GM changes the current stock of an item right in the Stock column, in any mode. The
+  arrow button next to it restocks that one item.
+- **Default stock.** The Vendor Settings set a number or dice formula per item type. It's written into the
+  Restock To of an item when the item is added, and any item can set its own. The Magical Items rule decides
+  which magic items start with 1 in stock and don't restock instead.
 - **Shop money.** The GM sees the shop's current money in the header and can edit it at any time. The
   Restock Amount in the Vendor Settings is what it returns to on restock, or the shop has Unlimited Money.
   Purchases by players can push the current money past that amount. With Purchase Only, the shop buys
@@ -131,9 +132,9 @@ the GM opens with the pencil button in Edit mode or from the item's menu.
 - **Accepted Item Types.** Limits which item types, and optionally subtypes, the shop buys from players. The
   Sell tab then lists only matching items. Left empty, the shop buys anything. Not available with Purchase
   Only.
-- **Restock.** Reset Stock & Shop Money refills every Normal item and returns the shop money to the Restock
-  Amount. On the chosen Restock Days this happens on its own at the next in-game day change. This needs a
-  calendar source (see [Settings](#settings)).
+- **Restock.** On the chosen Restock Days, every item that restocks is rolled anew and the shop money returns
+  to the Restock Amount, at the next in-game day change. This needs a calendar source (see
+  [Settings](#settings)). Reset Stock & Shop Money does the same right away.
 
 <table>
   <tr>
@@ -153,7 +154,7 @@ the GM opens with the pencil button in Edit mode or from the item's menu.
     </td>
     <td width="50%">
       <strong>Item Settings</strong><br>
-      <img src="docs/example_item_setting.png" alt="Item Settings of a Dagger with price, bundle size, price modifier, restock mode, and max stock">
+      <img src="docs/example_item_setting.png" alt="Item Settings of a Dagger with price, bundle size, price modifier, restock mode, and Restock To">
     </td>
   </tr>
 </table>
@@ -385,7 +386,7 @@ downtime.
 Three menus and two settings in the module settings hold world-wide options.
 
 - **Configure Defaults.** The Buy and Sell modifiers, Restock Amount, Magical Items rule, and default stock
-  per item type that every new shop starts with.
+  per item type, as a number or dice formula, that every new shop starts with.
 - **Configure Homebrew.** Max Hours per Workday for crafting, 8 by default, Crafting Assistants on or off,
   Maximum Assistants, and the Calendar Mode.
 - **Calendar Mode.** Restock days, haggling cooldowns, and crafting sessions can follow Foundry's world

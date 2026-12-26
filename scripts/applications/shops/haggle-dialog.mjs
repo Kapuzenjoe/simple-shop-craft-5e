@@ -179,6 +179,10 @@ export default class HaggleDialog extends Dialog5e {
     const data = foundry.utils.expandObject(formData.object);
     const shop = this.shopSheet.shop;
     if ( !shop.haggleSkills.includes(data.skill) || shop.isHagglingLocked(actor.uuid, data.skill, data.side) ) return;
+    if ( !game.users.activeGM ) {
+      ui.notifications.warn("SIMPLE_SHOP_CRAFT_5E.ShopEditor.NoActiveGM", { localize: true });
+      return;
+    }
     await this.close();
     const attitudeMod = data.attitude === "friendly" ? { advantage: true }
       : data.attitude === "hostile" ? { disadvantage: true } : {};

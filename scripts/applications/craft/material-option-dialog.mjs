@@ -146,8 +146,7 @@ export default class MaterialOptionDialog extends Application5e {
   /** @inheritDoc */
   _onChangeForm(formConfig, event) {
     super._onChangeForm(formConfig, event);
-    if ( event.target.name !== "criteria.type" ) return;
-    this.#collect();
+    if ( !["criteria.type", "criteria.rarities"].includes(event.target.name) ) return;
     this.render({ parts: ["content"] });
   }
 
@@ -155,20 +154,22 @@ export default class MaterialOptionDialog extends Application5e {
 
   /**
    * Copy the values of the form into the option.
-   * @param {object} [object]  Data of the form. Defaults to the current state of the form.
+   * @param {object} object  Data of the form.
    */
-  #collect(object=new foundry.applications.ux.FormDataExtended(this.form).object) {
+  #collect(object) {
     const data = foundry.utils.expandObject(object);
     const option = this.#option;
-    const type = option.criteria?.type;
+    const { type, rarities } = option.criteria ?? {};
     foundry.utils.mergeObject(option, data);
     if ( "identifierOverride" in data ) {
       option.identifierOverride = game.dnd5e.utils.formatIdentifier(data.identifierOverride ?? "");
     }
     if ( data.criteria ) {
       if ( option.criteria.type !== type ) option.criteria.subtype = "";
-      option.criteria.rarities = (data.criteria.rarities ?? [])
-        .filter(r => r !== ANY_VALUE).map(r => (r === "mundane") ? "" : r);
+      const selected = data.criteria.rarities ?? [];
+      const cleared = rarities?.length && selected.includes(ANY_VALUE);
+      option.criteria.rarities = cleared ? []
+        : selected.filter(r => r !== ANY_VALUE).map(r => (r === "mundane") ? "" : r);
     }
   }
 

@@ -180,8 +180,8 @@ export default class ShopManager extends Application5e {
   /* -------------------------------------------- */
 
   /**
-   * Target items and crafting costs of the recipes, kept until the recipes change. The selected character and
-   * tools do not affect them.
+   * Target items and crafting costs of the recipes, kept until the recipes or a world or compendium item change.
+   * The selected character and tools do not affect them.
    * @type {{ recipes: Recipe[], entries: Map<Recipe, { item: object|null, cost: object|null }> }|null}
    */
   #resolvedRecipes = null;
@@ -189,7 +189,8 @@ export default class ShopManager extends Application5e {
   /* -------------------------------------------- */
 
   /**
-   * Hooks that refresh the recipes when the items or data of the selected character change, as `[name, id]`.
+   * Hooks that refresh the recipes when a world or compendium item, or the items or data of the selected character,
+   * change, as `[name, id]`.
    * @type {[string, number][]}
    */
   #hooks = [];
@@ -425,6 +426,10 @@ export default class ShopManager extends Application5e {
       jQuery: false
     });
     const refresh = document => {
+      if ( (document.documentName === "Item") && !document.parent ) {
+        this.#resolvedRecipes = null;
+        return this.#refreshRecipes();
+      }
       const { actor } = this._resolveActor();
       if ( actor && ((document === actor) || (document.parent === actor)) ) this.#refreshRecipes();
     };

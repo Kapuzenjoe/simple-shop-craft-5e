@@ -210,7 +210,8 @@
         "Label": "Configure Defaults",
         "Hint": "Configure default values applied when creating a new shop.",
         "Groups": {
-          "ShopDefaults": "Shop Defaults"
+          "ShopDefaults": "Shop Defaults",
+          "StockDefaults": "Default Stock for New Items"
         },
         "BuyModifier": {
           "Name": "Default Buy Modifier",
@@ -225,8 +226,8 @@
           "Hint": "Set the starting Gold Pool amount (in gp) a newly created shop begins with."
         },
         "StockMagicRule": {
-          "Name": "Default Magic-Item Stock Rule",
-          "Hint": "Set the magic-item stock exemption rule a newly created shop begins with."
+          "Name": "Magical Items",
+          "Hint": "These magic items start with 1 in stock and don't restock."
         }
       },
       "Homebrew": {
@@ -419,19 +420,22 @@
       "PurchaseOnlyShop": "Purchase Only Shop",
       "PurchaseOnlyShopHint": "This shop won't buy anything.",
       "ResetRestock": "Reset Stock & Shop Money",
+      "RestockItem": "Restocks to {formula}",
       "RestockMode": "Restock",
-      "RestockModeNormal": "Normal Stock",
-      "RestockModeUnlimited": "Unlimited Stock",
-      "RestockModeExclude": "Exclude from Stock",
+      "RestockModeHint": "Restocks: refilled on restock days. Doesn't Restock: sells until gone. Unlimited: never runs out.",
+      "RestockModeNormal": "Restocks",
+      "RestockModeUnlimited": "Unlimited",
+      "RestockModeExclude": "Doesn't Restock",
       "ActivationModeManual": "Manual",
       "ActivationModeScene": "Scene Active",
-      "StockDefaultHint": "Empty means unlimited stock for that type.",
+      "StockDefaults": "Default Stock for New Items",
+      "StockDefaultHint": "A number or dice formula, such as 5 or 1d4. Written into an item when you add it. Empty means unlimited.",
       "StockMagicRuleGear": "Weapons, Armor, Tools & Containers",
       "StockMagicRuleAll": "All Types",
       "StockMagicRuleNone": "None",
-      "StockMagicRuleHint": "Which Magical items skip the default stock below and are excluded from restock instead.",
+      "StockMagicRuleHint": "These magic items start with 1 in stock and don't restock.",
       "RestockDays": "Restock Days",
-      "RestockDaysHint": "On the selected weekdays, this shop's stock and gold pool reset to their maximum at the next in-game day change.",
+      "RestockDaysHint": "On these days, stock is refilled and shop money is reset.",
       "AutoRestockNoCalendarHint": "Requires Calendar Mode to be active to track elapsed days.",
       "PriceOverrideHint": "Override this item's default price for this shop.",
       "BundleSize": "Bundle Size",
@@ -481,8 +485,8 @@
       "NoIdentifierWarning": "This item still has the default Identifier, so bought copies never stack onto owned items. Change its Identifier to allow stacking.",
       "SharedIdentifierWarning": "This item has the same Identifier as {name}, which it was copied from, so bought copies may stack with {name}. Change it in the item's Identifier field.",
       "ServiceIcon": "Icon",
-      "StockMax": "Max Stock",
-      "StockMaxHint": "Empty uses the shop's default for this item type.",
+      "StockMax": "Restock To",
+      "StockMaxHint": "A number or dice formula, such as 5 or 1d4. Rolled on every restock. Empty uses the shop's default for this item type.",
       "StockCurrent": "Current Stock",
       "IncreaseQuantity": "Increase Quantity",
       "DecreaseQuantity": "Decrease Quantity",

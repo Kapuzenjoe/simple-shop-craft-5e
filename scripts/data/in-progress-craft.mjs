@@ -473,8 +473,7 @@ export class InProgressCraft extends foundry.abstract.DataModel {
     const fullItem = await this.#resolveTarget();
     if ( !fullItem ) return;
 
-    const itemData = fullItem.toObject();
-    delete itemData._id;
+    const itemData = game.items.fromCompendium(fullItem, { clearFolder: true });
     if ( fullItem.type !== "container" ) itemData.system.quantity = this.targetQuantity;
 
     const existing = findStack(actor, fullItem);

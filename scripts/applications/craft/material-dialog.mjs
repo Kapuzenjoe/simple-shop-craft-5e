@@ -98,6 +98,7 @@ export default class MaterialDialog extends Application5e {
         rows
       }]
     };
+    context.hasCurrency = this.#draft.options.some(o => o.currency);
     return context;
   }
 

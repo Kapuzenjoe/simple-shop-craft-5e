@@ -10,6 +10,7 @@ import { Shop } from "./data/shop-data.mjs";
 import Transaction from "./data/transaction-data.mjs";
 
 const { ArrayField, BooleanField, EmbeddedDataField, NumberField, StringField } = foundry.data.fields;
+const { FormulaField } = globalThis.dnd5e.dataModels.fields;
 
 /**
  * Settings definitions for Simple Shop & Craft 5e.
@@ -128,7 +129,7 @@ const SETTINGS = [
     name: `TYPES.Item.${type}Pl`,
     key: defaultStockKey(type),
     scope: "world",
-    type: new NumberField({ nullable: true, integer: true, min: 0, initial })
+    type: new FormulaField({ nullable: true, initial })
   }))
 ];
 

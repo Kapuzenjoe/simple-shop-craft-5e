@@ -63,6 +63,7 @@ export default class ItemConfig extends BaseShopConfig {
       {
         field: entryFields.restockMode, name: "restockMode", value: entry.restockMode,
         label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.RestockMode"),
+        hint: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.RestockModeHint"),
         options: Object.entries(RESTOCK_MODES).map(([value, { label }]) => ({ value, label: _loc(label) }))
       },
       {
@@ -85,7 +86,7 @@ export default class ItemConfig extends BaseShopConfig {
    */
   _getEntryUpdate(data, entry) {
     const restockMode = data.restockMode ?? "normal";
-    const max = (restockMode === "normal") ? (data.max ?? null) : (entry.stock.max ?? null);
+    const max = (restockMode === "normal") ? (data.max || null) : (entry.stock.max ?? null);
     return {
       price: { value: data.value ?? null, denomination: data.denomination },
       bundleSize: data.bundleSize ?? null,
@@ -93,7 +94,7 @@ export default class ItemConfig extends BaseShopConfig {
       restockMode,
       stock: {
         max,
-        current: (restockMode === "unlimited") ? null : (entry.stock.current ?? max ?? 1)
+        current: (restockMode === "unlimited") ? null : entry.stock.current
       }
     };
   }
@@ -110,10 +111,14 @@ export default class ItemConfig extends BaseShopConfig {
    */
   static async #onSubmit(event, form, formData) {
     const data = foundry.utils.expandObject(formData.object);
-    const items = this.shopSheet.shop.items.map(i => (i._id !== this.entryKey) ? i.toObject() : {
-      ...i.toObject(),
-      ...this._getEntryUpdate(data, i)
-    });
+    const items = await Promise.all(this.shopSheet.shop.items.map(async i => {
+      if ( i._id !== this.entryKey ) return i.toObject();
+      const obj = { ...i.toObject(), ...this._getEntryUpdate(data, i) };
+      if ( (obj.restockMode !== "unlimited") && (obj.stock.current === null) ) {
+        obj.stock.current = obj.stock.max ? await Shop.rollStock(obj.stock.max) : 1;
+      }
+      return obj;
+    }));
     await this.onUpdate({ items });
   }
 }

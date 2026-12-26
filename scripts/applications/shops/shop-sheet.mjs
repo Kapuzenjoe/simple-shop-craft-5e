@@ -135,6 +135,7 @@ export default class ShopSheet extends Application5e {
       openLinkedActor: ShopSheet.#openLinkedActor,
       openTransactionLog: ShopSheet.#openTransactionLog,
       resetShop: ShopSheet.#resetShop,
+      restockItem: ShopSheet.#restockItem,
       spotlight: ShopSheet.#spotlight,
       toggleActive: ShopSheet.#toggleActive,
       toggleFullPrice: ShopSheet.#toggleFullPrice
@@ -710,6 +711,7 @@ export default class ShopSheet extends Application5e {
   /** @inheritDoc */
   async _onRender(context, options) {
     await super._onRender(context, options);
+    if ( context.actor ) context.actor.apps[this.id] = this;
 
     this._renderModeToggle();
     this.#fitOwnerName();
@@ -717,6 +719,15 @@ export default class ShopSheet extends Application5e {
     const canShowActions = context.editable && this.isEditMode;
     this.element.querySelectorAll(".window-content-actions").forEach(actions => actions.hidden = !canShowActions);
     if ( this.#cartApp?.rendered ) this.#cartApp.render();
+  }
+
+  /* -------------------------------------------- */
+
+  /** @inheritDoc */
+  _onClose(options) {
+    super._onClose(options);
+    delete fromUuidSync(this.selectedActorUuid)?.apps[this.id];
+    this.#cartApp?.close();
   }
 
   /* -------------------------------------------- */
@@ -770,6 +781,7 @@ export default class ShopSheet extends Application5e {
     if ( partId === "header" ) {
       htmlElement.querySelector('select[name="selectedActor"]')?.addEventListener("change", async event => {
         event.stopPropagation();
+        delete fromUuidSync(this.selectedActorUuid)?.apps[this.id];
         this.selectedActorUuid = event.target.value;
         this.sellCart.clear();
         this.sellFullPrice.clear();
@@ -946,7 +958,7 @@ export default class ShopSheet extends Application5e {
       } else if ( EnchantedItemBlueprint.isEnchantItem(item) ) {
         templates.push({ kind: "enchant", item });
       } else {
-        entries.push({ ...itemRef(item), isService, ...newEntryStock(item, this.shop.stockDefaults) });
+        entries.push({ ...itemRef(item), isService, ...await newEntryStock(item, this.shop.stockDefaults) });
       }
     }
     if ( entries.length ) await this.#mergeItemEntries(entries);
@@ -1271,12 +1283,25 @@ export default class ShopSheet extends Application5e {
   /* -------------------------------------------- */
 
   /**
-   * Handle resetting this shop's stock (to each item's max, per-type default, or unchanged depending on
-   * its restock mode) and gold pool (to its max unless unlimited).
+   * Handle resetting this shop's stock (rolled from each item's or type's stock formula, or unchanged depending
+   * on its restock mode) and gold pool (to its max unless unlimited).
    * @this {ShopSheet}
    */
   static async #resetShop() {
     await this.#updateShop(await this.shop.restockUpdates());
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Handle restocking a single item entry by rolling its stock formula.
+   * @this {ShopSheet}
+   * @param {Event} event         Triggering click event.
+   * @param {HTMLElement} target  Button that was clicked.
+   */
+  static async #restockItem(event, target) {
+    const { key, formula } = target.dataset;
+    await this.#setStock(key, await Shop.rollStock(formula));
   }
 
   /* -------------------------------------------- */
@@ -1441,8 +1466,8 @@ function additiveSource(label, value) {
  * @param {number|null} [options.playerBuyModifier]  Acting actor's buy-side override, used when an item has
  *   no override.
  * @param {string} [options.actorName]  Acting actor's name, used to label the player row.
- * @param {{ byType: Record<string, number|null>, magicRule: string }} options.stockDefaults  The shop's
- *   default stock configuration, used to resolve a row's default max stock for display.
+ * @param {{ byType: Record<string, string|null>, magicRule: string }} options.stockDefaults  The shop's
+ *   default stock configuration, used to resolve a row's default stock formula for display.
  * @param {boolean} options.hasCrafterFeat  Whether the acting actor owns the PHB 2024 "Crafter" feat.
  * @returns {Promise<{ type: string, label: string, items: object[] }[]>}
  */

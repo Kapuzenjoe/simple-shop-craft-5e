@@ -279,11 +279,7 @@ export default class VendorConfig extends BaseShopConfig {
     }, {});
 
     const byType = Object.fromEntries(
-      Object.keys(this.shop.stockDefaults.byType).map(type => {
-        const raw = data.stockByType?.[type];
-        const value = ((raw === "") || (raw == null)) ? null : Math.max(0, Math.round(raw));
-        return [type, value];
-      })
+      Object.keys(this.shop.stockDefaults.byType).map(type => [type, data.stockByType?.[type] || null])
     );
 
     const { settlementCap } = this.shop;

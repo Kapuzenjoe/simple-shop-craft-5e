@@ -23,7 +23,7 @@
  * @property {string} [uuid]             UUID of the referenced item.
  * @property {string} [img]              Icon shown instead of the referenced item's own, for normal entries.
  * @property {object} stock
- * @property {number|null} stock.max      Maximum stock, or `null` to use the shop's default for the item type.
+ * @property {string|null} stock.max      Stock formula, or `null` to use the shop's default for the item type.
  * @property {number|null} stock.current  Current stock, or `null` for unlimited.
  * @property {number|null} discount      Percent discount (negative) or markup (positive). `null` inherits the
  *                                       shop's buyModifier.
@@ -80,7 +80,7 @@
  * @property {boolean} goldPool.sellDisabled             Whether this shop is purchase-only (doesn't buy from
  *                                                       players at all).
  * @property {object} stockDefaults
- * @property {Record<string, number|null>} stockDefaults.byType  Default max stock per item type, for entries
+ * @property {Record<string, string|null>} stockDefaults.byType  Default stock formula per item type, for entries
  *                                                    with no per-item override. `null` per type = unlimited.
  * @property {string} stockDefaults.magicRule         `"all"` | `"none"` | `"gear"` — which magic items skip
  *                                                    the type default above and start unlimited instead.

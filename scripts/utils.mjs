@@ -157,7 +157,7 @@ export function breakdownCopper(valueCP, { negative=false, capAt=CONFIG.DND5E.de
     remaining -= amount * cpPerUnit;
   }
   if ( !parts.length ) parts.push({ denomination: "gp", value: 0 });
-  if ( negative ) parts[0].value *= -1;
+  if ( negative && (parts[0].value > 0) ) parts[0].value *= -1;
   return parts;
 }
 
@@ -254,16 +254,14 @@ export function goldPoolCurrencies() {
 /* -------------------------------------------- */
 
 /**
- * Convert a value in a given denomination to a whole number of copper pieces, at least 1 for a positive value.
+ * Convert a value in a given denomination to copper pieces, which may include a fraction.
  * @param {number} value
  * @param {string} [denomination="gp"]
  * @returns {number}
  */
 export function toCopper(value, denomination="gp") {
-  const cpPerUnit = CONFIG.DND5E.currencies.cp.conversion / (CONFIG.DND5E.currencies[denomination]?.conversion ?? 1);
-  const copper = Number((value * cpPerUnit).toFixed(6));
-  const rounded = Math.floor(game.dnd5e.utils.roundCurrency(copper, "cp"));
-  return ((copper > 0) && !rounded) ? 1 : rounded;
+  const { value: copper } = game.dnd5e.utils.convertCurrency(value, denomination, { to: "cp" });
+  return Number(copper.toFixed(6));
 }
 
 /* -------------------------------------------- */

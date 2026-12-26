@@ -107,7 +107,7 @@ export class PurchaseMessageData extends foundry.abstract.DataModel {
   /* -------------------------------------------- */
 
   /**
-   * Wire the Accept/Reject buttons on a rendered purchase card. GM-only.
+   * Wire the Accept/Reject buttons on a rendered purchase card. Active GM only.
    * @param {ChatMessage} message  The rendered chat message.
    * @param {HTMLElement} html     Root element of the rendered message.
    */
@@ -115,7 +115,7 @@ export class PurchaseMessageData extends foundry.abstract.DataModel {
     const flag = message.getFlag(MODULE_ID, "purchase");
     if ( !flag || (flag.status !== "pending") ) return;
 
-    if ( !game.user.isGM ) {
+    if ( !game.user.isActiveGM ) {
       html.querySelector(".card-buttons")?.remove();
       return;
     }
