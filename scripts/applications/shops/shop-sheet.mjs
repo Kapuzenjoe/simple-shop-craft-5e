@@ -6,10 +6,10 @@ import { newEntryStock, Shop, ShopItemEntry } from "../../data/shop-data.mjs";
 import { SpellScrollBlueprint } from "../../data/spell-scroll-blueprint.mjs";
 import { getTidySection, isTidyActive } from "../../integrations/tidy5e.mjs";
 import {
-  applyItemSort, applyListControls, applyLoadingTooltip, applyRichTooltip, breakdownCopper, buildItemTableSections,
-  confirmDeleteShop, festivalOptions, finalizeGroups, identifierWarning, itemRef,
-  openItemSheet, resolveBundleSize, resolveBundleSizes, resolveItemPrice, resolveUnitPrice, selectableActors,
-  spotlightShop, toCopper
+  applyItemSort, applyItemTooltip, applyListControls, applyLoadingTooltip, applyRichTooltip, breakdownCopper,
+  buildItemTableSections, confirmDeleteShop, festivalOptions, finalizeGroups, identifierWarning, itemRef,
+  openItemSheet, resolveBundleSize, resolveBundleSizes, resolveEntries, resolveItemPrice, resolveUnitPrice,
+  selectableActors, spotlightShop, toCopper
 } from "../../utils.mjs";
 import TransactionLog from "../transaction-log.mjs";
 import AddEntryDialog from "./add-entry-dialog.mjs";
@@ -135,6 +135,7 @@ export default class ShopSheet extends Application5e {
       openLinkedActor: ShopSheet.#openLinkedActor,
       openTransactionLog: ShopSheet.#openTransactionLog,
       resetShop: ShopSheet.#resetShop,
+      restockItem: ShopSheet.#restockItem,
       spotlight: ShopSheet.#spotlight,
       toggleActive: ShopSheet.#toggleActive,
       toggleFullPrice: ShopSheet.#toggleFullPrice
@@ -161,7 +162,7 @@ export default class ShopSheet extends Application5e {
       templates: ["modules/simple-shop-craft-5e/templates/shared/currency-parts.hbs"]
     },
     tabs: {
-      template: "systems/dnd5e/templates/shared/horizontal-tabs.hbs",
+      template: "modules/simple-shop-craft-5e/templates/shared/tabs.hbs",
       templates: ["templates/generic/tab-navigation.hbs"]
     },
     buy: {
@@ -401,6 +402,9 @@ export default class ShopSheet extends Application5e {
   /** @inheritDoc */
   _configureRenderOptions(options) {
     super._configureRenderOptions(options);
+    if ( this.element?.querySelector("prose-mirror")?.open ) {
+      options.parts = options.parts.filter(p => p !== "description");
+    }
     options.window ??= {};
     options.window.title ||= this.title;
     options.window.subtitle = this.subtitle;
@@ -710,6 +714,7 @@ export default class ShopSheet extends Application5e {
   /** @inheritDoc */
   async _onRender(context, options) {
     await super._onRender(context, options);
+    if ( context.actor ) context.actor.apps[this.id] = this;
 
     this._renderModeToggle();
     this.#fitOwnerName();
@@ -717,6 +722,15 @@ export default class ShopSheet extends Application5e {
     const canShowActions = context.editable && this.isEditMode;
     this.element.querySelectorAll(".window-content-actions").forEach(actions => actions.hidden = !canShowActions);
     if ( this.#cartApp?.rendered ) this.#cartApp.render();
+  }
+
+  /* -------------------------------------------- */
+
+  /** @inheritDoc */
+  _onClose(options) {
+    super._onClose(options);
+    delete fromUuidSync(this.selectedActorUuid)?.apps[this.id];
+    this.#cartApp?.close();
   }
 
   /* -------------------------------------------- */
@@ -770,6 +784,7 @@ export default class ShopSheet extends Application5e {
     if ( partId === "header" ) {
       htmlElement.querySelector('select[name="selectedActor"]')?.addEventListener("change", async event => {
         event.stopPropagation();
+        delete fromUuidSync(this.selectedActorUuid)?.apps[this.id];
         this.selectedActorUuid = event.target.value;
         this.sellCart.clear();
         this.sellFullPrice.clear();
@@ -780,7 +795,8 @@ export default class ShopSheet extends Application5e {
     htmlElement.querySelectorAll(".item-tooltip[data-uuid]").forEach(el => applyLoadingTooltip(el));
 
     htmlElement.querySelectorAll(".item-tooltip[data-key]").forEach(el => {
-      const item = this.#findRowItem(el.dataset.key);
+      const row = this.#findRow(el.dataset.key);
+      const item = row?.item;
       if ( !item ) return;
       if ( item.type === LODGING_ITEM_TYPE ) {
         applyRichTooltip(el, {
@@ -796,19 +812,10 @@ export default class ShopSheet extends Application5e {
         });
         return;
       }
-      if ( typeof item.richTooltip !== "function" ) return;
-      const defaultPrice = item.system.price?.value ? null : resolveItemPrice(item);
-      if ( !defaultPrice && el.dataset.uuid ) return;
-      const resolved = (typeof item.clone === "function") ? Promise.resolve(item) : fromUuid(item.uuid);
-      resolved
-        .then(fullItem => defaultPrice ? fullItem?.clone({ system: { price: defaultPrice } }) : fullItem)
-        .then(tooltipItem => tooltipItem?.richTooltip())
-        .then(result => {
-          if ( !result ) return;
-          el.dataset.tooltipHtml = result.content;
-          el.dataset.tooltipClass = result.classes.join(" ");
-          el.dataset.tooltipDirection ??= "LEFT";
-        });
+      const { img, price } = row.entry;
+      applyItemTooltip(el, item, {
+        img, price: (price.value != null) ? price : (item.system.price?.value ? null : resolveItemPrice(item))
+      });
     });
 
     if ( (partId === "buy") || (partId === "services") ) {
@@ -879,10 +886,7 @@ export default class ShopSheet extends Application5e {
   static async #addItems() {
     new AddEntryDialog({
       window: { title: "SIMPLE_SHOP_CRAFT_5E.ShopEditor.AddItems" }, isService: false,
-      methods: [
-        { value: "compendium", icon: "fa-solid fa-book-atlas", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.FromCompendium") },
-        { value: "uuid", icon: "fa-solid fa-link", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.ByUuid") }
-      ],
+      methods: AddEntryDialog.defaultMethods,
       onSubmit: (method, uuid) => this.#handleAddEntryMethod(method, uuid, false)
     }).render({ force: true });
   }
@@ -897,8 +901,7 @@ export default class ShopSheet extends Application5e {
     new AddEntryDialog({
       window: { title: "SIMPLE_SHOP_CRAFT_5E.ShopEditor.AddService" }, isService: true,
       methods: [
-        { value: "compendium", icon: "fa-solid fa-book-atlas", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.FromCompendium") },
-        { value: "uuid", icon: "fa-solid fa-link", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.ByUuid") },
+        ...AddEntryDialog.defaultMethods,
         { value: "lodging", icon: "fa-solid fa-bed", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.AddLodging") },
         { value: "hireling", icon: "fa-solid fa-user-plus", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.AddHireling") }
       ],
@@ -949,22 +952,16 @@ export default class ShopSheet extends Application5e {
    * @returns {Promise<void>}
    */
   async #addItemEntries(uuids, { isService }) {
-    const items = await Promise.all(uuids.map(uuid => fromUuid(uuid)));
+    const resolved = await resolveEntries(uuids.map(uuid => ({ uuid })), { inventoryOnly: true });
     const entries = [];
     const templates = [];
-    for ( const [index, item] of items.entries() ) {
-      if ( !CONFIG.Item.dataModels[item?.type]?.inventorySection ) {
-        ui.notifications.warn("WARNING.ObjectDoesNotExist", {
-          format: { name: _loc("DOCUMENT.Item"), identifier: uuids[index] }
-        });
-        continue;
-      }
+    for ( const { item } of resolved ) {
       if ( SpellScrollBlueprint.isSpellScrollItem(item) ) {
         templates.push({ kind: "spellScroll", item });
       } else if ( EnchantedItemBlueprint.isEnchantItem(item) ) {
         templates.push({ kind: "enchant", item });
       } else {
-        entries.push({ ...itemRef(item), isService, ...newEntryStock(item, this.shop.stockDefaults) });
+        entries.push({ ...itemRef(item), isService, ...await newEntryStock(item, this.shop.stockDefaults) });
       }
     }
     if ( entries.length ) await this.#mergeItemEntries(entries);
@@ -1036,8 +1033,7 @@ export default class ShopSheet extends Application5e {
   static async #adjustCartQuantity(event, target) {
     const key = target.dataset.key;
     const row = this.#findRow(key);
-    const max = row?.suppressed
-      ? 0 : (this.shop.items.find(i => i._id === key)?.stock.current ?? Infinity);
+    const max = row?.suppressed ? 0 : (row?.stockCurrent ?? Infinity);
     const delta = Number(target.dataset.delta);
     const next = Math.clamp((this.cart.get(key) ?? 0) + delta, 0, max);
     if ( next === 0 ) this.cart.delete(key);
@@ -1165,8 +1161,7 @@ export default class ShopSheet extends Application5e {
   /* -------------------------------------------- */
 
   /**
-   * Handle opening a dialog to pick a Charisma skill and the NPC's attitude, then roll it against the
-   * shop NPC's DC for the acting actor.
+   * Handle opening a dialog to haggle with the shop for the acting actor.
    * @this {ShopSheet}
    */
   static async #haggle() {
@@ -1225,7 +1220,7 @@ export default class ShopSheet extends Application5e {
    */
   static async #openItemSheet(event, target) {
     const uuid = target.dataset.uuid;
-    const item = uuid ? await fromUuid(uuid) : this.#findRowItem(target.dataset.key);
+    const item = uuid ? await fromUuid(uuid) : this.#findRow(target.dataset.key)?.item;
     if ( item ) openItemSheet(item);
   }
 
@@ -1290,12 +1285,25 @@ export default class ShopSheet extends Application5e {
   /* -------------------------------------------- */
 
   /**
-   * Handle resetting this shop's stock (to each item's max, per-type default, or unchanged depending on
-   * its restock mode) and gold pool (to its max unless unlimited).
+   * Handle resetting this shop's stock (rolled from each item's or type's stock formula, or unchanged depending
+   * on its restock mode) and gold pool (to its max unless unlimited).
    * @this {ShopSheet}
    */
   static async #resetShop() {
     await this.#updateShop(await this.shop.restockUpdates());
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Handle restocking a single item entry by rolling its stock formula.
+   * @this {ShopSheet}
+   * @param {Event} event         Triggering click event.
+   * @param {HTMLElement} target  Button that was clicked.
+   */
+  static async #restockItem(event, target) {
+    const { key, formula } = target.dataset;
+    await this.#setStock(key, await Shop.rollStock(formula));
   }
 
   /* -------------------------------------------- */
@@ -1356,18 +1364,6 @@ export default class ShopSheet extends Application5e {
     return this.#lastGroups.flatMap(group => group.items).find(row => row.key === key)
       ?? this.#lastServiceGroups.flatMap(group => group.items).find(row => row.key === key)
       ?? null;
-  }
-
-  /* -------------------------------------------- */
-
-  /**
-   * Find a row's resolved item from the most recently rendered Buy/Sell groups, used for
-   * generated entries which have no resolvable UUID.
-   * @param {string} key
-   * @returns {object|null}
-   */
-  #findRowItem(key) {
-    return this.#findRow(key)?.item ?? null;
   }
 
   /* -------------------------------------------- */
@@ -1449,14 +1445,13 @@ export default class ShopSheet extends Application5e {
 
 /**
  * Build a property-attribution source entry for an additive percent term. A negative value is given as type
- * "subtract" with its absolute value, since the dnd5e template only reads `type`. The `mode` and `negative`
- * fields are for the dnd5e 5.3 template.
- * @param {string} label
- * @param {number} value
- * @returns {{ label: string, value: string, type: string, mode: number, negative: boolean }}
+ * "subtract" with its absolute value.
+ * @param {string} label  Label of the term.
+ * @param {number} value  Percent that the term adds or subtracts.
+ * @returns {{ label: string, value: string, type: string }}
  */
 function additiveSource(label, value) {
-  return { label, value: `${Math.abs(value)}%`, type: (value < 0) ? "subtract" : "add", mode: 2, negative: value < 0 };
+  return { label, value: `${Math.abs(value)}%`, type: (value < 0) ? "subtract" : "add" };
 }
 
 /* -------------------------------------------- */
@@ -1473,8 +1468,8 @@ function additiveSource(label, value) {
  * @param {number|null} [options.playerBuyModifier]  Acting actor's buy-side override, used when an item has
  *   no override.
  * @param {string} [options.actorName]  Acting actor's name, used to label the player row.
- * @param {{ byType: Record<string, number|null>, magicRule: string }} options.stockDefaults  The shop's
- *   default stock configuration, used to resolve a row's default max stock for display.
+ * @param {{ byType: Record<string, string|null>, magicRule: string }} options.stockDefaults  The shop's
+ *   default stock configuration, used to resolve a row's default stock formula for display.
  * @param {boolean} options.hasCrafterFeat  Whether the acting actor owns the PHB 2024 "Crafter" feat.
  * @returns {Promise<{ type: string, label: string, items: object[] }[]>}
  */
@@ -1698,8 +1693,6 @@ function resolveWeight(itemSystem, targetUnit) {
   if ( !itemSystem?.weight ) return undefined;
   const { convertWeight } = game.dnd5e.utils;
   const from = itemSystem.weight.units || targetUnit;
-  const value = foundry.utils.isNewerVersion("6.1.0", game.system.version)
-    ? convertWeight(itemSystem.weight.value, from, targetUnit)
-    : convertWeight(itemSystem.weight.value, from, { to: targetUnit, legacy: false }).value;
+  const { value } = convertWeight(itemSystem.weight.value, from, { to: targetUnit, legacy: false });
   return { value, unit: targetUnit };
 }

@@ -1,6 +1,5 @@
 {
   "SIMPLE_SHOP_CRAFT_5E": {
-    "Material": "Material",
     "SHOP": {
       "FIELDS": {
         "name": { "label": "Shop Name" },
@@ -28,6 +27,16 @@
           "label": "Fixed-Value Loot Types",
           "hint": "Items of these loot types are bought and sold at their listed price, ignoring all price modifiers."
         },
+        "haggle": {
+          "skills": {
+            "label": "Allowed Skills",
+            "hint": "Skills players can use to haggle in this shop. Leave empty to disable haggling."
+          },
+          "dc": {
+            "label": "Haggle DC",
+            "hint": "Leave empty to use the higher of 15 and the Intelligence score of the owner."
+          }
+        },
         "goldPool": {
           "unlimited": { "label": "Unlimited" },
           "sellDisabled": { "label": "Purchase Only" }
@@ -52,12 +61,12 @@
           "hint": "How many units this recipe produces per craft — defaults to the item's own stack size."
         },
         "allowFreeformMaterials": {
-          "label": "Allow Freeform Materials",
-          "hint": "Players may substitute any item of sufficient value for the fixed materials below."
+          "label": "Allow All Item Types",
+          "hint": "Players may add any item of their own to help cover the material value."
         },
         "ignoreCraftValue": {
-          "label": "Ignore Crafting Value",
-          "hint": "Ignore the crafting-value threshold — only material presence is required to start crafting."
+          "label": "Disable Material Value",
+          "hint": "Only the materials must be present. No value has to be reached."
         },
         "unlockedFor": {
           "label": "Unlocked For",
@@ -140,8 +149,12 @@
         "Unlocked": "Unlocked",
         "UnlockedAll": "All",
         "SearchRecipes": "Search Recipes",
-        "MaterialValue": "Material Value",
+        "AllRecipes": "— All Recipes —",
+        "MaterialValue": "Cost",
         "SortByMaterialValue": "Sort by Material Value",
+        "Requires": "Requires",
+        "Unavailable": "Something is missing to craft this.",
+        "ShowOnlyCraftable": "Show only craftable",
         "GroupByTool": "Group by Tool Proficiency",
         "NoTool": "No Tool",
         "Locked": "You haven't unlocked this recipe yet."
@@ -149,6 +162,11 @@
     },
     "RecipeEditor": {
       "TargetItem": "Target Item",
+      "Tabs": {
+        "Recipe": "Recipe",
+        "Materials": "Materials"
+      },
+      "TargetFirst": "Choose a target item first.",
       "PickTargetItem": "Choose Target Item",
       "RemoveTargetItem": "Remove Target Item",
       "SpellScroll": "Spell Scroll",
@@ -157,27 +175,26 @@
       "SpellScrollSourcePrepared": "Prepared",
       "SpellScrollSourceOwned": "Owned",
       "SpellScrollSourceCompendium": "Any from Compendium",
-      "MaterialsNone": "No materials yet.",
       "AddMaterial": "Add Material",
-      "AddMaterialCriteria": "Add Material Rule",
-      "MaterialRequired": "Toggle Required",
-      "DropMaterialHint": "Drop an item here, pick one with <i class=\"fas fa-plus\"></i>, or add a material rule with <i class=\"fas fa-filter\"></i>.",
-      "MaterialCriteriaTitle": "Add Material Rule",
+      "MaterialsHint": "Every material is required. Any one of its options meets it. You can also drop an item onto this section.",
       "MaterialCriteriaType": "Item Type",
       "MaterialCriteriaChooseType": "Choose a type…",
       "MaterialCriteriaSubtype": "Subtype",
       "MaterialCriteriaAny": "Any",
-      "ChangeValue": "Change Value",
-      "MaterialValueHint": "Override this material's crafting value.",
-      "ChangeIdentifier": "Change Identifier",
-      "ChangeIdentifierHint": "Overrides the identifier used to recognize owned items: items of the same type with this identifier count as this material. Leave empty to use the identifier of the material's item.",
-      "IdentifierOverrideInfo": "Identifier overridden: items with the identifier {identifier} count as this material.",
-      "NoIdentifierWarning": "This item still has the default Identifier, so no owned item counts as this material. Change its Identifier or override it with Change Identifier.",
+      "EditMaterial": "Edit Material",
+      "OptionsHint": "Drop an item here, pick one with <i class=\"fas fa-plus\"></i>, or add a rule with <i class=\"fas fa-filter\"></i> or an amount of currency with <i class=\"fas fa-coins\"></i>. Any one of the options meets this material.",
+      "ChoiceEmpty": "Add at least one option.",
+      "ChangeIdentifierHint": "Owned items of the same type with this identifier meet this option. If left blank, the identifier of the item is used.",
+      "MaterialUuid": "UUID",
+      "MaterialUuidHint": "The item this option refers to. If it can't be found, the item is looked up by its identifier instead.",
+      "MaterialRuleValueHint": "Items must be worth at least this much. Each one counts for exactly this value toward the material value. Leave empty to count their own value.",
+      "NoIdentifierWarning": "This item still has the default Identifier, so no owned item counts as this material. Change its Identifier or override it in the material's options.",
       "TargetNoIdentifierWarning": "This item still has the default Identifier, so crafted copies never stack onto owned items. Change its Identifier to allow stacking.",
       "SharedIdentifierWarning": "This item has the same Identifier as {name}, which it was copied from, so both may count as the same item. Change it in the item's Identifier field.",
       "UnresolvedWarning": "This material could no longer be resolved — remove it or fix its reference.",
-      "RequiredMaterialsValue": "Required Materials Value",
-      "CraftValueIgnored": "Crafting value is ignored for this recipe.",
+      "MaterialValue": "Material Value",
+      "RequiredValue": "Required Value",
+      "RequiredValueHint": "Materials must reach this value together; gold covers the rest. Leave empty to use the rules-based value for the target item.",
       "MaterialCriteriaTypeRequired": "Choose an item type.",
       "Unlock": "Unlock",
       "UnlockModeIndividual": "Individual",
@@ -193,7 +210,8 @@
         "Label": "Configure Defaults",
         "Hint": "Configure default values applied when creating a new shop.",
         "Groups": {
-          "ShopDefaults": "Shop Defaults"
+          "ShopDefaults": "Shop Defaults",
+          "StockDefaults": "Default Stock for New Items"
         },
         "BuyModifier": {
           "Name": "Default Buy Modifier",
@@ -204,12 +222,12 @@
           "Hint": "Set the Sell Modifier a newly created shop starts with. Negative values lower item prices, positive values raise them."
         },
         "GoldPool": {
-          "Name": "Default Gold Pool",
-          "Hint": "Set the starting Gold Pool amount (in gp) a newly created shop begins with."
+          "Name": "Default Restock Amount",
+          "Hint": "Set the Restock Amount (in gp) a newly created shop starts with."
         },
         "StockMagicRule": {
-          "Name": "Default Magic-Item Stock Rule",
-          "Hint": "Set the magic-item stock exemption rule a newly created shop begins with."
+          "Name": "Magical Items",
+          "Hint": "These magic items start with 1 in stock and don't restock."
         }
       },
       "Homebrew": {
@@ -225,7 +243,7 @@
         },
         "CalendarMode": {
           "Name": "Calendar Mode",
-          "Hint": "Whether shop restock, haggling resets, and crafting progress follow calendar time passage or need manual handling. Default: automatic, active when Calendaria, Ember, or dnd5e's own \"Daily Recovery Mode\" is set to Calendar Recovery.",
+          "Hint": "Whether shop restock and crafting progress follow calendar time passage or need manual handling. Default: automatic, active when Calendaria, Ember, or dnd5e's own \"Daily Recovery Mode\" is set to Calendar Recovery.",
           "Default": "Default (Auto-Detect)",
           "On": "Always On",
           "Off": "Always Off"
@@ -351,6 +369,7 @@
       "HagglingRoll": "Roll",
       "HagglingLocked": "Locked",
       "HagglingSomeLocked": "Skills used in a recent failed attempt are on cooldown for 24 hours.",
+      "HagglingNoSkills": "No skills are allowed for haggling in this shop.",
       "HagglingUnlock": "Reset Haggling Lock",
       "EditPlayers": "Edit Player Discounts",
       "Players": {
@@ -401,19 +420,22 @@
       "PurchaseOnlyShop": "Purchase Only Shop",
       "PurchaseOnlyShopHint": "This shop won't buy anything.",
       "ResetRestock": "Reset Stock & Shop Money",
+      "RestockItem": "Restocks to {formula}",
       "RestockMode": "Restock",
-      "RestockModeNormal": "Normal Stock",
-      "RestockModeUnlimited": "Unlimited Stock",
-      "RestockModeExclude": "Exclude from Stock",
+      "RestockModeHint": "Restocks: refilled on restock days. Doesn't Restock: sells until gone. Unlimited: never runs out.",
+      "RestockModeNormal": "Restocks",
+      "RestockModeUnlimited": "Unlimited",
+      "RestockModeExclude": "Doesn't Restock",
       "ActivationModeManual": "Manual",
       "ActivationModeScene": "Scene Active",
-      "StockDefaultHint": "Empty means unlimited stock for that type.",
+      "StockDefaults": "Default Stock for New Items",
+      "StockDefaultHint": "A number or dice formula, such as 5 or 1d4. Written into an item when you add it. Empty means unlimited.",
       "StockMagicRuleGear": "Weapons, Armor, Tools & Containers",
       "StockMagicRuleAll": "All Types",
       "StockMagicRuleNone": "None",
-      "StockMagicRuleHint": "Which Magical items skip the default stock below and are excluded from restock instead.",
+      "StockMagicRuleHint": "These magic items start with 1 in stock and don't restock.",
       "RestockDays": "Restock Days",
-      "RestockDaysHint": "On the selected weekdays, this shop's stock and gold pool reset to their maximum at the next in-game day change.",
+      "RestockDaysHint": "On these days, stock is refilled and shop money is reset.",
       "AutoRestockNoCalendarHint": "Requires Calendar Mode to be active to track elapsed days.",
       "PriceOverrideHint": "Override this item's default price for this shop.",
       "BundleSize": "Bundle Size",
@@ -463,8 +485,8 @@
       "NoIdentifierWarning": "This item still has the default Identifier, so bought copies never stack onto owned items. Change its Identifier to allow stacking.",
       "SharedIdentifierWarning": "This item has the same Identifier as {name}, which it was copied from, so bought copies may stack with {name}. Change it in the item's Identifier field.",
       "ServiceIcon": "Icon",
-      "StockMax": "Max Stock",
-      "StockMaxHint": "Empty uses the shop's default for this item type.",
+      "StockMax": "Restock To",
+      "StockMaxHint": "A number or dice formula, such as 5 or 1d4. Rolled on every restock. Empty uses the shop's default for this item type.",
       "StockCurrent": "Current Stock",
       "IncreaseQuantity": "Increase Quantity",
       "DecreaseQuantity": "Decrease Quantity",
@@ -505,12 +527,12 @@
       "MissingActor": "The haggling character could no longer be found — haggling not applied."
     },
     "CraftStart": {
-      "NoActor": "Select a character above to continue.",
+      "NoActor": "The acting character is no longer available.",
       "Spell": "Spell",
+      "Requires": "Requires",
       "ChooseSpell": "Choose Spell",
       "RemoveSpell": "Remove Spell",
       "NoEligibleSpell": "No eligible spell available at this level.",
-      "CraftingMaterials": "Crafting Materials",
       "MaterialsNone": "No materials required.",
       "OneNeeded": "one needed",
       "AllNeeded": "all needed",
@@ -521,15 +543,19 @@
       "WorkshopAccess": "Workshop Access",
       "MaterialMissing": "Not in your inventory.",
       "MaterialInsufficient": "Only {owned} of {required} available.",
-      "MaterialRequired": "Required to start crafting",
-      "MaterialValue": "Material Value",
-      "RequiredMissing": "Not all required materials are supplied yet.",
+      "RequirementsMissing": "Requirements not met.",
+      "SpellMissing": "Choose a spell.",
+      "RequiredMissing": "Some materials are missing.",
       "ValueMissing": "The supplied material value doesn't meet the threshold yet.",
       "DropMaterialHint": "Drop an item here to use it as a material.",
-      "MustOwnMaterial": "You can only use your own items as materials.",
-      "Supplied": "Supplied",
-      "Threshold": "Required",
-      "FillWithGold": "Fill with Gold",
+      "MustOwnMaterial": "You can only use your own inventory items as materials.",
+      "Pay": "Pay with gold",
+      "ShowMoreStacks": "Show {count} more",
+      "ShowFewerStacks": "Show fewer",
+      "Owned": "{count} owned",
+      "Recipe": "Recipe",
+      "Inventory": "Your Inventory",
+      "GoldCoversValue": "Covers the missing material value.",
       "Start": "Start Craft",
       "Requested": "Craft request sent — waiting for GM confirmation."
     },
@@ -570,7 +596,6 @@
     "CrafterFeat": "Crafter Feat",
     "PassionateTrader": "Passionate Trader",
     "Owner": "Owner",
-    "Recipe": "Recipe",
     "Unknown": "Unknown",
     "NewRecipePlaceholder": "New Recipe",
     "ItemNotFound": "Item not found",
@@ -586,8 +611,8 @@
       "Accepted": "Accepted",
       "Rejected": "Rejected"
     },
-    "GoldFilled": "From Gold",
-    "NoActorSelectedHint": "No character selected — pick one under \"Acting As\" first.",
+    "GoldPaid": "Paid in Gold",
+    "NoActorSelectedHint": "No character selected — pick one under \"Player\" first.",
     "Custom": "Custom"
   }
 }

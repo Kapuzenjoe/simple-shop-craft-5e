@@ -51,17 +51,22 @@
             <input type="number" class="always-interactive" name="stock.{{ key }}" data-key="{{ key }}"
                    value="{{ stockCurrent }}" placeholder="0" min="0" step="1"
                    aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopEditor.StockCurrent' }}">
-            {{#if (eq entry.restockMode "normal")}}
-            <span class="separator">&sol;</span>
-            <span class="max">{{ stockMax }}</span>
-            {{/if}}
+            <span class="max">
+                {{#if stockMax}}
+                <button type="button" class="unbutton always-interactive" data-action="restockItem" data-key="{{ key }}"
+                        data-formula="{{ stockMax }}" data-tooltip
+                        aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.ShopEditor.RestockItem' formula=stockMax }}">
+                    <i class="fa-solid fa-rotate-right" inert></i>
+                </button>
+                {{/if}}
+            </span>
         </div>
         {{else}}
         <div class="item-detail item-quantity">
             <div class="stock-display">
                 {{#if stockTracked}}
                 <span class="value">
-                    {{ stockCurrent }}{{#if (eq entry.restockMode "normal")}} / {{ stockMax }}{{/if}}
+                    {{ stockCurrent }}
                 </span>
                 {{else}}
                 <i class="fas fa-infinity" inert></i>

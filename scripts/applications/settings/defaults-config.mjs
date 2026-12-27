@@ -21,7 +21,12 @@ export default class DefaultsConfig extends BaseSettingsConfig {
     {
       legend: "SIMPLE_SHOP_CRAFT_5E.Settings.Defaults.Groups.ShopDefaults",
       keys: [
-        SETTING_KEYS.DEFAULT_BUY_MODIFIER, SETTING_KEYS.DEFAULT_SELL_MODIFIER, SETTING_KEYS.DEFAULT_GOLD_POOL,
+        SETTING_KEYS.DEFAULT_BUY_MODIFIER, SETTING_KEYS.DEFAULT_SELL_MODIFIER, SETTING_KEYS.DEFAULT_GOLD_POOL
+      ]
+    },
+    {
+      legend: "SIMPLE_SHOP_CRAFT_5E.Settings.Defaults.Groups.StockDefaults",
+      keys: [
         SETTING_KEYS.DEFAULT_STOCK_MAGIC_RULE, ...Object.keys(DEFAULT_STOCK_BY_TYPE).map(type => defaultStockKey(type))
       ]
     }

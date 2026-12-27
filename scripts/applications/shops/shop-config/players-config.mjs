@@ -9,7 +9,6 @@ export default class PlayersConfig extends BaseShopConfig {
   constructor({ onUpdatePlayerDiscount, ...options }={}) {
     super(options);
     this.onUpdatePlayerDiscount = onUpdatePlayerDiscount;
-    this.#actorUuids = this.shopSheet.shop.playerDiscounts.map(pd => pd.actor);
   }
 
   /* -------------------------------------------- */
@@ -43,23 +42,13 @@ export default class PlayersConfig extends BaseShopConfig {
 
   /* -------------------------------------------- */
 
-  /**
-   * Actor UUIDs currently listed, in display order.
-   * @type {string[]}
-   */
-  #actorUuids;
-
-  /* -------------------------------------------- */
-
   /** @inheritDoc */
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
-    const rows = this.#actorUuids.map((uuid, index) => {
-      const existing = this.shopSheet.shop.playerDiscounts.find(pd => pd.actor === uuid);
+    const rows = this.shopSheet.shop.playerDiscounts.map(({ actor: uuid, buyModifier, sellModifier }, index) => {
       const actor = fromUuidSync(uuid);
       return {
-        index, actorUuid: uuid, actorImg: actor?.img, actorName: actor?.name,
-        buyModifier: existing?.buyModifier ?? null, sellModifier: existing?.sellModifier ?? null,
+        index, actorUuid: uuid, actorImg: actor?.img, actorName: actor?.name, buyModifier, sellModifier,
         hagglingLocked: this.shopSheet.shop.hasHagglingLocks(uuid),
         template: "modules/simple-shop-craft-5e/templates/shops/shop-config/players-config/row.hbs"
       };
@@ -87,8 +76,8 @@ export default class PlayersConfig extends BaseShopConfig {
     await super._onRender(context, options);
     const tags = this.element.querySelector('document-tags[name="newPlayerActors"]');
     tags?.addEventListener("change", async () => {
-      this.#actorUuids = Array.from(new Set([...this.#actorUuids, ...tags.value]));
-      await this.#persistPlayerList();
+      const listed = this.shopSheet.shop.playerDiscounts.map(pd => pd.actor);
+      await this.#persistPlayerList(Array.from(new Set([...listed, ...tags.value])));
       this.render({ parts: ["content"] });
     });
   }
@@ -96,12 +85,13 @@ export default class PlayersConfig extends BaseShopConfig {
   /* -------------------------------------------- */
 
   /**
-   * Persist the current actor list as player discount entries, preserving existing haggling state.
+   * Persist a list of actors as player discount entries, preserving existing discounts and haggling state.
+   * @param {string[]} actorUuids  Actors to list, in display order.
    * @returns {Promise<void>}
    */
-  async #persistPlayerList() {
+  async #persistPlayerList(actorUuids) {
     const existing = new Map(this.shopSheet.shop.playerDiscounts.map(pd => [pd.actor, pd]));
-    const playerDiscounts = this.#actorUuids.map(uuid => ({
+    const playerDiscounts = actorUuids.map(uuid => ({
       actor: uuid,
       buyModifier: existing.get(uuid)?.buyModifier ?? null,
       sellModifier: existing.get(uuid)?.sellModifier ?? null,
@@ -121,8 +111,8 @@ export default class PlayersConfig extends BaseShopConfig {
    */
   static async #removePlayerDiscount(event, target) {
     const uuid = target.closest("li")?.dataset.actorUuid;
-    this.#actorUuids = this.#actorUuids.filter(u => u !== uuid);
-    await this.#persistPlayerList();
+    const actorUuids = this.shopSheet.shop.playerDiscounts.map(pd => pd.actor).filter(u => u !== uuid);
+    await this.#persistPlayerList(actorUuids);
   }
 
   /* -------------------------------------------- */

@@ -1,8 +1,6 @@
 <img src="docs/banner.png" alt="Simple Shop & Craft 5e — Buy, Sell & Services · Random Item Generator · Haggling & Player Discounts · Recipe-Based Downtime Crafting" width="100%">
 
 ![Static Badge](https://img.shields.io/badge/Foundry-v14-informational)
-![Static Badge](https://img.shields.io/badge/Dnd5e-v5.3-informational)
-![Static Badge](https://img.shields.io/badge/Dnd5e-v6.0-informational)
 ![Static Badge](https://img.shields.io/badge/Dnd5e-v6.1-informational)
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/peterlankton86911)
@@ -49,7 +47,7 @@ The Shops tab lists every shop with its owner, opening hours, Settlement Cap, an
   Activation set to Scene Active in its Vendor Settings, a shop is Active only while one of its scenes is.
   Toggling it by hand lasts until the active scene changes.
 - **Shop actions.** Right-click a shop to toggle it Active, open its Vendor Settings or Transaction Log,
-  duplicate it, or delete it.
+  duplicate it, or delete it. A copy starts Inactive and without haggling cooldowns.
 - **Show to All Players.** Opens the shop on every connected screen at once, for the moment the party steps
   through the door.
 
@@ -120,12 +118,13 @@ opening hours. Prices holds its modifiers and Settlement Cap. Money & Stock hold
 it buys, the default stock for new items, and the Restock Days. Each item has its own Item Settings, which
 the GM opens with the pencil button in Edit mode or from the item's menu.
 
-- **Stock modes.** Each item has Normal Stock, Unlimited Stock, or Exclude from Stock, set in its Item
-  Settings. Excluded items keep their count but never restock, for the one-of-a-kind piece.
-- **Current stock.** The GM changes the current stock of an item right in the Stock column, in any mode.
-- **Default stock.** New items start with a max stock set per item type. The Magical Items rule decides
-  which magic items skip that default and start excluded instead. Any item can still set its own Max Stock
-  in its Item Settings.
+- **Restock modes.** Each item is set to Restocks, Doesn't Restock, or Unlimited in its Item Settings. An item
+  that doesn't restock sells until it's gone, for the one-of-a-kind piece.
+- **Current stock.** The GM changes the current stock of an item right in the Stock column, in any mode. The
+  arrow button next to it restocks that one item.
+- **Default stock.** The Vendor Settings set a number or dice formula per item type. It's written into the
+  Restock To of an item when the item is added, and any item can set its own. The Magical Items rule decides
+  which magic items start with 1 in stock and don't restock instead.
 - **Shop money.** The GM sees the shop's current money in the header and can edit it at any time. The
   Restock Amount in the Vendor Settings is what it returns to on restock, or the shop has Unlimited Money.
   Purchases by players can push the current money past that amount. With Purchase Only, the shop buys
@@ -133,9 +132,9 @@ the GM opens with the pencil button in Edit mode or from the item's menu.
 - **Accepted Item Types.** Limits which item types, and optionally subtypes, the shop buys from players. The
   Sell tab then lists only matching items. Left empty, the shop buys anything. Not available with Purchase
   Only.
-- **Restock.** Reset Stock & Shop Money refills every Normal item and returns the shop money to the Restock
-  Amount. On the chosen Restock Days this happens on its own at the next in-game day change. This needs a
-  calendar source (see [Settings](#settings)).
+- **Restock.** On the chosen Restock Days, every item that restocks is rolled anew and the shop money returns
+  to the Restock Amount, at the next in-game day change. This needs a calendar source (see
+  [Settings](#settings)). Reset Stock & Shop Money does the same right away.
 
 <table>
   <tr>
@@ -155,7 +154,7 @@ the GM opens with the pencil button in Edit mode or from the item's menu.
     </td>
     <td width="50%">
       <strong>Item Settings</strong><br>
-      <img src="docs/example_item_setting.png" alt="Item Settings of a Dagger with price, bundle size, price modifier, restock mode, and max stock">
+      <img src="docs/example_item_setting.png" alt="Item Settings of a Dagger with price, bundle size, price modifier, restock mode, and Restock To">
     </td>
   </tr>
 </table>
@@ -170,7 +169,8 @@ Every purchase and sale the GM accepts is written to the log.
   is negative when the shop paid the character. The search field narrows the list.
 - **Sharing.** Export a shop's log to JSON and import it into a shop's log, in this or another world.
   Entries the log already holds are skipped.
-- **Clearing.** Clear Log deletes the entries shown in the window. Deleting a shop deletes its log too.
+- **Clearing.** Clear Log deletes the whole log of the shop, or of all shops when the log is opened from the
+  module settings, whatever the search shows. Deleting a shop deletes its log too.
 - **Limit.** Once the log is full, the oldest entries drop out. Logging is on by default, and it and the
   limit are set in the module settings.
 
@@ -217,18 +217,19 @@ shows which modifiers applied.
 
 The GM can grant single players their own deal, and players can try to haggle the price down.
 
-- **Player discounts.** Drop an actor into the Players dialog and give it its own Buy and Sell modifier. It
-  adds to the shop's modifier.
-- **Haggling.** The player picks Buy or Sell as the transaction, then rolls a Charisma skill against a DC
-  equal to the shopkeeper's Intelligence score, minimum 15. A Friendly shopkeeper grants Advantage, a
-  Hostile one Disadvantage.
+- **Player discounts.** The GM opens the Players dialog with its button under Player in the shop sheet, drops an
+  actor into it, and gives it its own Buy and Sell modifier. It adds to the shop's modifier.
+- **Haggling.** With the Haggle button under Player, the player picks Buy or Sell as the transaction, then rolls
+  one of the skills the shop allows, by default the Charisma skills, against a DC equal to the shopkeeper's
+  Intelligence score, minimum 15. The allowed skills and a fixed DC are set per shop in the Prices tab of the
+  Vendor Settings. A Friendly shopkeeper grants Advantage, a Hostile one Disadvantage.
 - **Result.** On a success, a tray appears under the roll for the GM only. It offers a discount (Buy) or a
   bonus (Sell) of 5, 10, 15, 20, or 25 percent, with 10 preselected. Apply sets the player's modifier for
   that side at this shop and replaces the one it had, Reject leaves it alone. The modifier stays until the
   GM changes it in the Players dialog.
-- **Cooldown.** A failed roll locks that skill on that side of the shop, a success locks every Charisma skill
-  on that side. The lock lifts 24 hours of in-game time after the roll, or the GM resets it in the Players
-  dialog.
+- **Cooldown.** A failed roll locks that skill on that side of the shop, a success locks every skill the shop
+  allows on that side. The lock lifts 24 hours of in-game time after the roll, or the GM resets it in the
+  Players dialog.
 
 <table>
   <tr>
@@ -284,20 +285,26 @@ Generate Item rolls up new stock for a shop. The GM reviews every result before 
 
 ### Recipes
 
-The Craft tab lists every recipe with its material value, duration, and required proficiencies, grouped by
-the type of item it makes. The group button above the list switches to grouping by tool proficiency, with
-recipes that need no tool under No Tool. Click a recipe to start crafting it. The GM writes recipes in the
-Recipe Editor, where clicking the name of a target item or material opens it.
+The Craft tab lists every recipe with its cost, duration, and required proficiencies, grouped by the type of
+item it makes. Pick the character under Player and filter by tool with the Tools chips. Players, and a GM with
+a character picked, only see the recipes unlocked for that character. Recipes the character can't craft are
+greyed out and marked with a warning icon. The hammer button next to the search shows only the craftable ones.
+The group button above the list switches to grouping by tool proficiency, with recipes that need no tool under
+No Tool. Click a recipe to start crafting it. The GM writes recipes in the Recipe Editor, where clicking the
+name of a target item or material opens it.
 
 - **Target item.** The item a recipe makes and how many per craft. Cost and duration follow the item's
   crafting value, or the GM sets a custom duration. A recipe can also skip the crafting value and rely on its
   materials alone.
-- **Materials.** Each material is a fixed item or a rule, such as any gemstone worth 50 GP. The materials
-  only need to reach the recipe's total value, unless the GM marks one as Required. With Freeform Materials,
-  players may offer any item of enough value.
+- **Materials.** Each material is a card with one or more options: an item, a rule such as any gemstone worth
+  50 GP, or an amount of currency. Any one option meets the material, so "2 leather, or 1 fur, or 10 GP" is one
+  card. Every option has its own quantity and crafting value, and a rule can be limited to one or more
+  rarities. Edit a card from its menu to change its options, and drop an item onto the recipe to add a card for
+  it. Every material is required, and an amount of currency as one of its options lets gold replace it. With
+  Allow All Item Types, players may offer any item of their own. If the materials fall short of the value, gold
+  pays what is missing. Disable Material Value to only require the materials themselves.
 - **Recognition.** A character's items count as a fixed material by identifier and item type. An item with
-  the default identifier doesn't count, unless the material uses Change Identifier to name the identifier
-  to look for.
+  the default identifier doesn't count, unless the option of the material names the identifier to look for.
 - **Proficiencies.** Tools and skills combine by Proficiency Mode: Tool & Skill, Tool or Skill, or Every
   Listed Tool & Skill. With Workshop Override, a character can work in a proper workshop instead of owning
   the tool. Choosing a target item suggests the tools that can craft it.
@@ -317,13 +324,19 @@ Recipe Editor, where clicking the name of a target item or material opens it.
 
 <table>
   <tr>
-    <td width="40%">
-      <strong>Recipe editor</strong><br>
-      <img src="docs/example_new_recipe.png" alt="Recipe editor with target item, material rule, tool and skill proficiencies, and proficiency mode">
+    <td width="50%">
+      <strong>Recipe editor: Recipe</strong><br>
+      <img src="docs/example_new_recipe_1.png" alt="Recipe tab of the recipe editor with target item, tool and skill proficiencies, duration, and unlock">
     </td>
-    <td width="60%">
+    <td width="50%">
+      <strong>Recipe editor: Materials</strong><br>
+      <img src="docs/example_new_recipe_2.png" alt="Materials tab of the recipe editor with the material value and the material cards">
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
       <strong>Recipe list</strong><br>
-      <img src="docs/example_craft_recipe_list.png" alt="Craft tab listing recipes grouped by item type">
+      <img src="docs/example_craft_recipe_list.png" alt="Craft tab listing recipes grouped by item type" width="100%">
     </td>
   </tr>
 </table>
@@ -333,9 +346,11 @@ Recipe Editor, where clicking the name of a target item or material opens it.
 A player starts a craft from the Craft tab. Once the GM approves, the work goes on through the character's
 downtime.
 
-- **Start Craft.** Choose the character. The Requirements list every tool and skill the recipe asks for and
-  what is still missing. Then add owned materials, and pay any value still missing in gold. For a Spell
-  Scroll, pick the spell and set its save DC and attack bonus, which default to the crafter's own.
+- **Start Craft.** Next to the item, chips list its crafting time and every tool and skill the recipe asks
+  for, marking what is still missing. Add owned materials to their cards, and tick Pay on a currency option to
+  pay it in gold. Once every material is supplied, a gold card pays any value still missing, and a chip shows
+  the value reached. For a Spell Scroll, pick the spell and set its save DC and attack bonus, which default
+  to the crafter's own.
 - **Quantity.** Craft the recipe several times in a row. Materials and cost multiply, and each run takes its
   own crafting time. Quantity isn't offered for containers.
 - **Approval.** The order goes to the GM as a chat card. On acceptance, materials and gold are spent and an
@@ -356,7 +371,7 @@ downtime.
   <tr>
     <td width="50%">
       <strong>Start Craft dialog</strong><br>
-      <img src="docs/example_new_craft_order.png" alt="Start Craft dialog with material selection and a fill-with-gold option">
+      <img src="docs/example_new_craft_order.png" alt="Start Craft dialog with materials and gold options">
     </td>
     <td width="50%">
       <strong>Craft confirmation</strong><br>
@@ -378,11 +393,11 @@ downtime.
 Three menus and two settings in the module settings hold world-wide options.
 
 - **Configure Defaults.** The Buy and Sell modifiers, Restock Amount, Magical Items rule, and default stock
-  per item type that every new shop starts with.
+  per item type, as a number or dice formula, that every new shop starts with.
 - **Configure Homebrew.** Max Hours per Workday for crafting, 8 by default, Crafting Assistants on or off,
   Maximum Assistants, and the Calendar Mode.
-- **Calendar Mode.** Restock days, haggling cooldowns, and crafting sessions can follow Foundry's world
-  calendar. Calendar Mode turns on by itself when a world clearly keeps its calendar in use: Calendaria or
+- **Calendar Mode.** Restock days and crafting sessions can follow Foundry's world calendar. Calendar Mode
+  turns on by itself when a world clearly keeps its calendar in use: Calendaria or
   Ember is active, or dnd5e's Daily Recovery Mode is set to Calendar Recovery. Set it to Always On or Always
   Off to decide by hand.
 - **Transaction Log.** Opens the log of all shops. Log Transactions turns logging on or off, and Maximum Log

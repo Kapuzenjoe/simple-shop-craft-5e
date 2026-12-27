@@ -19,6 +19,7 @@ const {
   ArrayField, BooleanField, DocumentIdField, DocumentUUIDField, EmbeddedDataField, FilePathField, HTMLField,
   NumberField, ObjectField, SchemaField, SetField, StringField, TypedObjectField
 } = foundry.data.fields;
+const { FormulaField } = globalThis.dnd5e.dataModels.fields;
 
 /**
  * @import { ShopPlayerDiscountData, ShopItemEntryData, ShopData, ShopOwner } from "../_types.mjs";
@@ -40,7 +41,7 @@ export class ShopItemEntry extends foundry.abstract.DataModel {
       uuid: new DocumentUUIDField({ type: "Item", blank: true }),
       img: new FilePathField({ categories: ["IMAGE"], blank: true }),
       stock: new SchemaField({
-        max: new NumberField({ initial: null, nullable: true, integer: true, min: 0 }),
+        max: new FormulaField({ initial: null, nullable: true }),
         current: new NumberField({ initial: null, nullable: true, integer: true, min: 0 })
       }),
       discount: new NumberField({ initial: null, nullable: true, integer: true, min: -100, max: 1000 }),
@@ -63,8 +64,8 @@ export class ShopItemEntry extends foundry.abstract.DataModel {
   /* -------------------------------------------- */
 
   /** @inheritDoc */
-  static _migrateData(source) {
-    super._migrateData(source);
+  static migrateData(source) {
+    source = super.migrateData(source);
     ShopItemEntry.#migrateRestockMode(source);
     return source;
   }
@@ -214,6 +215,12 @@ export class Shop extends SettingCollectionMixin(foundry.abstract.DataModel, SET
         denomination: new StringField({ required: true, blank: false, initial: () => CONFIG.DND5E.defaultCurrency }),
         appliesToSell: new BooleanField({ initial: true })
       }),
+      haggle: new SchemaField({
+        skills: new SetField(new StringField(), {
+          initial: () => Object.entries(CONFIG.DND5E.skills).filter(([, s]) => s.ability === "cha").map(([key]) => key)
+        }),
+        dc: new NumberField({ initial: null, nullable: true, integer: true, min: 1 })
+      }),
       goldPool: new SchemaField({
         max: new ObjectField({ initial: {} }),
         current: new ObjectField({ initial: {} }),
@@ -221,7 +228,7 @@ export class Shop extends SettingCollectionMixin(foundry.abstract.DataModel, SET
         sellDisabled: new BooleanField({ initial: false })
       }),
       stockDefaults: new SchemaField({
-        byType: new TypedObjectField(new NumberField({ nullable: true, integer: true, min: 0 }), {
+        byType: new TypedObjectField(new FormulaField({ nullable: true }), {
           initial: () => ({ ...DEFAULT_STOCK_BY_TYPE })
         }),
         magicRule: new StringField({ initial: "gear", choices: Object.keys(STOCK_MAGIC_RULES), required: true })
@@ -266,6 +273,8 @@ export class Shop extends SettingCollectionMixin(foundry.abstract.DataModel, SET
     const clone = shop.toObject();
     delete clone._id;
     clone.name = _loc("DOCUMENT.CopyOf", { name: shop.name });
+    clone.active = false;
+    for ( const discount of clone.playerDiscounts ) discount.hagglingLocks = {};
     return Shop.create(clone);
   }
 
@@ -344,11 +353,11 @@ export class Shop extends SettingCollectionMixin(foundry.abstract.DataModel, SET
   /* -------------------------------------------- */
 
   /**
-   * Resolve a shop's default max stock for an item with no per-item override, from its per-type defaults
+   * Resolve a shop's default stock formula for an item with no per-item override, from its per-type defaults
    * and magic-item rule.
    * @param {Item5e|object} item
-   * @param {{ byType: Record<string, number|null>, magicRule: string }} stockDefaults
-   * @returns {number|null}  Default max stock, or `null` for unlimited.
+   * @param {{ byType: Record<string, string|null>, magicRule: string }} stockDefaults
+   * @returns {string|null}  Default stock formula, or `null` for unlimited.
    */
   static defaultStockMax(item, stockDefaults) {
     const props = item.system.properties;
@@ -356,17 +365,39 @@ export class Shop extends SettingCollectionMixin(foundry.abstract.DataModel, SET
     const { magicRule, byType } = stockDefaults;
     const exempt = isMagic
       && ((magicRule === "all") || ((magicRule === "gear") && MAGIC_EXEMPT_TYPES.has(item.type)));
-    return exempt ? null : (byType[item.type] ?? null);
+    return exempt ? null : (byType[item.type] || null);
   }
 
   /* -------------------------------------------- */
 
   /**
-   * Whether an actor is currently locked out from Haggling on one side of this shop with a specific Charisma
-   * skill, after failing an Influence check "in the same way" within the last 24 hours.
-   * @param {string} [actorUuid]
-   * @param {string} skill
-   * @param {"buy"|"sell"} side
+   * Evaluate a stock formula into a whole number of items, at least 0.
+   * @param {string} formula
+   * @returns {Promise<number>}
+   */
+  static async rollStock(formula) {
+    const { total } = await new Roll(formula).evaluate();
+    return Math.max(0, Math.round(total));
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Skills allowed for Haggling in this shop, without keys missing from the current skill configuration.
+   * @type {string[]}
+   */
+  get haggleSkills() {
+    return Array.from(this.haggle.skills).filter(key => key in CONFIG.DND5E.skills);
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Whether an actor is currently locked out from Haggling with a skill on one side of this shop, after an
+   * attempt within the last 24 hours.
+   * @param {string} [actorUuid]  UUID of the actor.
+   * @param {string} skill        Skill the actor would use.
+   * @param {"buy"|"sell"} side   Side of the shop that is haggled on.
    * @returns {boolean}
    */
   isHagglingLocked(actorUuid, skill, side) {
@@ -458,27 +489,27 @@ export class Shop extends SettingCollectionMixin(foundry.abstract.DataModel, SET
   /* -------------------------------------------- */
 
   /**
-   * Resolve this shop's restock updates: full stock for normal-mode items (falling back to the shop's
-   * per-type default when uncapped, and to unlimited stock when the type has none) and gold pool.
+   * Resolve this shop's restock updates: newly rolled stock for normal-mode items (falling back to the shop's
+   * per-type default when unset, and to unlimited stock when the type has none) and gold pool.
    * @returns {Promise<{ items: object[], goldPool: object }>}
    */
   async restockUpdates() {
     const needsDefaults = this.items.some(e => (e.restockMode === "normal") && (e.stock.max === null));
     const resolved = needsDefaults ? await ShopItemEntry.resolveMany(this.items) : [];
-    const items = this.items.map((entry, index) => {
+    const items = await Promise.all(this.items.map(async (entry, index) => {
       const obj = entry.toObject();
       if ( obj.restockMode === "normal" ) {
         const item = resolved[index]?.item;
         const defaultMax = item ? Shop.defaultStockMax(item, this.stockDefaults) : null;
         const max = obj.stock.max ?? defaultMax;
-        if ( max !== null ) obj.stock = { ...obj.stock, current: max };
-        else if ( item && (newEntryStock(item, this.stockDefaults).restockMode === "unlimited") ) {
+        if ( max !== null ) obj.stock = { ...obj.stock, current: await Shop.rollStock(max) };
+        else if ( item && ((await newEntryStock(item, this.stockDefaults)).restockMode === "unlimited") ) {
           obj.stock = { ...obj.stock, current: null };
           obj.restockMode = "unlimited";
         }
       }
       return obj;
-    });
+    }));
     const goldPool = { ...this.goldPool };
     if ( !goldPool.unlimited ) goldPool.current = { ...goldPool.max };
     return { items, goldPool };
@@ -589,8 +620,7 @@ export class Shop extends SettingCollectionMixin(foundry.abstract.DataModel, SET
         ? indexEntry
         : (indexEntry?.uuid ? await fromUuid(indexEntry.uuid) : null);
       if ( !fullItem ) return { ok: false, error: "SIMPLE_SHOP_CRAFT_5E.PurchaseCard.MissingItem" };
-      const itemData = fullItem.toObject();
-      delete itemData._id;
+      const itemData = game.items.fromCompendium(fullItem, { clearFolder: true });
       if ( line.img && !line.generated && !line.spellScroll ) itemData.img = line.img;
       if ( !fullItem.system.price?.value ) {
         const defaultPrice = resolveItemPrice(fullItem);
@@ -638,6 +668,9 @@ export class Shop extends SettingCollectionMixin(foundry.abstract.DataModel, SET
 
     if ( itemsToCreate.length ) await actor.createEmbeddedDocuments("Item", itemsToCreate, { keepId: true });
     if ( itemUpdates.length ) await actor.updateEmbeddedDocuments("Item", itemUpdates);
+    for ( const item of itemsToDelete.map(id => actor.items.get(id)).filter(i => i.type === "container") ) {
+      await game.dnd5e.applications.Award.awardCurrency({ ...item.system.currency }, [actor], { origin: item });
+    }
     if ( itemsToDelete.length ) await actor.deleteEmbeddedDocuments("Item", itemsToDelete);
 
     await Shop.update(shop._id, freshShop => {
@@ -757,12 +790,12 @@ export class Shop extends SettingCollectionMixin(foundry.abstract.DataModel, SET
 /**
  * Build the stock/restock fields for a newly added shop item entry: excluded from restock at a single
  * unit when magic-exempt, unlimited when its type has no configured default, otherwise its type's default
- * max stock as a starting count (with `max` itself left unset, following the shop's default going forward).
+ * formula as `max`, with a rolled starting count.
  * @param {Item5e|object|null} item
- * @param {{ byType: Record<string, number|null>, magicRule: string }} stockDefaults
- * @returns {{ stock?: { max: null, current: number }, restockMode?: "exclude"|"unlimited" }}
+ * @param {{ byType: Record<string, string|null>, magicRule: string }} stockDefaults
+ * @returns {Promise<{ stock?: { max: string|null, current: number }, restockMode?: "exclude"|"unlimited" }>}
  */
-export function newEntryStock(item, stockDefaults) {
+export async function newEntryStock(item, stockDefaults) {
   if ( !item ) return {};
   const props = item.system.properties;
   const isMagic = props?.has?.("mgc") ?? props?.includes?.("mgc") ?? false;
@@ -773,5 +806,5 @@ export function newEntryStock(item, stockDefaults) {
   }
   const max = Shop.defaultStockMax(item, stockDefaults);
   if ( max === null ) return { restockMode: "unlimited" };
-  return { stock: { max: null, current: max } };
+  return { stock: { max, current: await Shop.rollStock(max) } };
 }

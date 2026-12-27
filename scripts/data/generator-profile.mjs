@@ -121,7 +121,7 @@ export default class GeneratorProfile extends foundry.abstract.DataModel {
    * @param {{ value: number|null, denomination: string }} [options.settlementCap]  Leave out plain items and
    *   enchant profiles whose resolved price exceeds this. Spell scrolls are capped by the price of their level's
    *   Spell Scroll template item. Ignored if a pool is given.
-   * @param {{ byType: Record<string, number|null>, magicRule: string }} options.stockDefaults  The shop's
+   * @param {{ byType: Record<string, string|null>, magicRule: string }} options.stockDefaults  The shop's
    *   default stock configuration, applied to non-magic-exempt mundane candidates.
    * @param {GeneratorPool|null} [options.pool]  The pool of these settings, if it has already been built.
    * @param {number} [options.count]  How many entries to roll. Defaults to the count of these settings.
@@ -402,7 +402,7 @@ export default class GeneratorProfile extends foundry.abstract.DataModel {
    * @param {GeneratorCandidate[]} candidatePool
    * @param {object} options
    * @param {Set<string>} options.existingKeys  Entry keys to skip, extended with the key of the drawn entry.
-   * @param {{ byType: Record<string, number|null>, magicRule: string }} options.stockDefaults  The shop's
+   * @param {{ byType: Record<string, string|null>, magicRule: string }} options.stockDefaults  The shop's
    *   default stock configuration, applied to non-magic-exempt mundane candidates.
    * @returns {Promise<{ entry: ShopItemEntryData, template?: string }|null>}  The UUID of the
    *   enchant item is returned as `template`.
@@ -428,7 +428,7 @@ export default class GeneratorProfile extends foundry.abstract.DataModel {
         if ( existingKeys.has(key) ) continue;
         existingKeys.add(key);
         const candidateItem = await fromUuid(candidate.index.uuid);
-        return { entry: { ...entry, ...newEntryStock(candidateItem, stockDefaults) } };
+        return { entry: { ...entry, ...await newEntryStock(candidateItem, stockDefaults) } };
       }
 
       const { item, profiles } = candidate;

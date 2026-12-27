@@ -2,7 +2,8 @@ import { ANY_VALUE } from "../../config.mjs";
 import GeneratorProfile from "../../data/generator-profile.mjs";
 import { ShopItemEntry } from "../../data/shop-data.mjs";
 import {
-  breakdownCopper, itemRarity, parseTypeFilter, resolveItemPrice, toCopper, typeFilterFields
+  breakdownCopper, itemRarity, parseTypeFilter, rarityLabel, resolveItemPrice, toCopper,
+  typeFilterFields
 } from "../../utils.mjs";
 
 const { Dialog5e } = game.dnd5e.applications.api;
@@ -55,7 +56,7 @@ export default class GenerateItemDialog extends Dialog5e {
   /** @override */
   static PARTS = {
     tabs: {
-      template: "systems/dnd5e/templates/shared/horizontal-tabs.hbs",
+      template: "modules/simple-shop-craft-5e/templates/shared/tabs.hbs",
       templates: ["templates/generic/tab-navigation.hbs"]
     },
     filters: { template: "modules/simple-shop-craft-5e/templates/shops/generate-item-dialog/filters.hbs" },
@@ -328,8 +329,7 @@ export default class GenerateItemDialog extends Dialog5e {
       return {
         name: item.name,
         img: source.img || item.img,
-        rarity: rarity ? CONFIG.DND5E.itemRarity[rarity].capitalize()
-          : _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.GenerateItemMundane"),
+        rarity: rarityLabel(rarity),
         price: price ? breakdownCopper(toCopper(price.value, price.denomination)) : null
       };
     });
@@ -347,8 +347,7 @@ export default class GenerateItemDialog extends Dialog5e {
       rarities: ["", ...Object.keys(CONFIG.DND5E.itemRarity)]
         .filter(rarity => included[rarity] || capped[rarity])
         .map(rarity => ({
-          label: rarity ? CONFIG.DND5E.itemRarity[rarity].capitalize()
-            : _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.GenerateItemMundane"),
+          label: rarityLabel(rarity),
           count: Math.ceil(included[rarity] ?? 0),
           capped: Math.ceil(capped[rarity] ?? 0),
           percent: total ? Math.round(((included[rarity] ?? 0) / total) * 100) : 0

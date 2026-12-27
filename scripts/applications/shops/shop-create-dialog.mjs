@@ -98,8 +98,11 @@ export default class ShopCreateDialog extends Dialog5e {
       buyModifier: game.settings.get(MODULE_ID, SETTING_KEYS.DEFAULT_BUY_MODIFIER),
       sellModifier: game.settings.get(MODULE_ID, SETTING_KEYS.DEFAULT_SELL_MODIFIER),
       goldPool: { max: { gp: goldPool }, current: { gp: goldPool }, unlimited: false },
+      restockWeekdays: game.time.calendar.days.values.length ? [0] : [],
       stockDefaults,
-      items: items.map(item => ({ ...itemRef(item), ...newEntryStock(item, stockDefaults) }))
+      items: await Promise.all(items.map(async item => ({
+        ...itemRef(item), ...await newEntryStock(item, stockDefaults)
+      })))
     };
     const created = await Shop.create(newShop);
     await new ShopSheet({ shopId: created._id }).render({ force: true, mode: ShopSheet.MODES.EDIT });

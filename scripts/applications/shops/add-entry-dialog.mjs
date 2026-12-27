@@ -45,6 +45,19 @@ export default class AddEntryDialog extends Dialog5e {
   /* -------------------------------------------- */
 
   /**
+   * The methods that every kind of entry can be added with.
+   * @type {{ value: string, icon: string, label: string }[]}
+   */
+  static get defaultMethods() {
+    return [
+      { value: "compendium", icon: "fa-solid fa-book-atlas", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.FromCompendium") },
+      { value: "uuid", icon: "fa-solid fa-link", label: _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.ByUuid") }
+    ];
+  }
+
+  /* -------------------------------------------- */
+
+  /**
    * The methods offered by this dialog.
    * @type {{ value: string, icon: string, label: string }[]}
    */

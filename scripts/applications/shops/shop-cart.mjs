@@ -1,5 +1,5 @@
 import { PurchaseMessageData } from "../../data/purchase-message.mjs";
-import { breakdownCopper, canAffordCP } from "../../utils.mjs";
+import { breakdownCopper, canAffordCP, toCopper } from "../../utils.mjs";
 
 const { Dialog5e } = game.dnd5e.applications.api;
 
@@ -60,11 +60,11 @@ export default class ShopCart extends Dialog5e {
   #computeState() {
     const lines = this.shopSheet.cartLines.map(row => ({
       ...row,
-      subtotal: breakdownCopper(row.priceCP * row.cartQuantity, { negative: true })
+      subtotal: breakdownCopper(toCopper(row.priceCP * row.cartQuantity, "cp"), { negative: true })
     }));
     const sellLines = this.shopSheet.sellLines.map(row => ({
       ...row,
-      subtotal: breakdownCopper(row.priceCP * row.sellQuantity)
+      subtotal: breakdownCopper(toCopper(row.priceCP * row.sellQuantity, "cp"))
     }));
 
     const { count, netCP, parts } = summarizeNet(lines, sellLines);
@@ -177,6 +177,7 @@ function summarizeNet(buyRows, sellRows) {
     count += row.sellQuantity;
     sellTotalCP += row.priceCP * row.sellQuantity;
   }
-  const netCP = sellTotalCP - buyTotalCP;
+  const net = sellTotalCP - buyTotalCP;
+  const netCP = Math.sign(net) * Math.abs(net).toNearest(1, "floor");
   return { count, netCP, parts: count > 0 ? breakdownCopper(Math.abs(netCP), { negative: netCP < 0 }) : [] };
 }

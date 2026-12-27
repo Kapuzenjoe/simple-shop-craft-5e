@@ -1,0 +1,36 @@
+<section class="tab {{ tab.cssClass }}" data-tab="{{ tab.id }}" data-group="{{ tab.group }}">
+{{#if targetItem}}
+<fieldset>
+    <legend>{{ localize "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialValue" }}</legend>
+    {{> "dnd5e.fieldlist" materialValueFields}}
+    {{#unless recipe.ignoreCraftValue}}
+    <div class="form-group stacked">
+        <label>{{ localize "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.RequiredValue" }}</label>
+        <section class="currency">
+            {{> "modules/simple-shop-craft-5e/templates/shared/currency-inputs.hbs" rows=materialPriceRows}}
+        </section>
+        <p class="hint">{{ localize "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.RequiredValueHint" }}</p>
+    </div>
+    {{/unless}}
+</fieldset>
+
+<fieldset class="material-section" data-drop-area>
+    <legend>{{ localize "DND5E.Materials" }}</legend>
+    <p class="hint">{{ localize "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.MaterialsHint" }}</p>
+    <ul class="material-cards unlist">
+        {{#each materialRows}}
+        {{> "modules/simple-shop-craft-5e/templates/craft/recipe-sheet/material-card.hbs" this }}
+        {{/each}}
+        <li class="material-card empty">
+            <button type="button" class="unbutton" data-action="addMaterial" data-tooltip
+                    aria-label="{{ localize 'SIMPLE_SHOP_CRAFT_5E.RecipeEditor.AddMaterial' }}">
+                <i class="fas fa-plus" inert></i>
+            </button>
+        </li>
+    </ul>
+    {{> "dnd5e.fieldlist" freeformFields}}
+</fieldset>
+{{else}}
+<p class="hint">{{ localize "SIMPLE_SHOP_CRAFT_5E.RecipeEditor.TargetFirst" }}</p>
+{{/if}}
+</section>

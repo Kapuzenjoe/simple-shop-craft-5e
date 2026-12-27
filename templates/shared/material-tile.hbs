@@ -1,0 +1,20 @@
+<div class="material-tile item-tooltip{{#if dim}} dim{{/if}}"
+     {{#if uuid}}data-action="openItemSheet" data-uuid="{{ uuid }}"{{else if edit}}data-action="editMaterial"{{/if}}
+     {{#if (or uuid edit)}}role="button"{{/if}} aria-label="{{ name }}"
+     {{#if tooltipOverrides}}data-overrides="{{ tooltipOverrides }}"{{/if}}
+     {{#if richTooltip}}data-rich="{{ richTooltip }}"{{/if}}>
+    {{ dnd5e-icon img alt=name classes="item-image gold-icon" }}
+    {{#if quantity}}<span class="chip quantity">&times;{{ quantity }}</span>{{/if}}
+    {{#if warning}}
+    <i class="chip warning fa-solid fa-triangle-exclamation" data-tooltip="{{ warningTooltip }}"></i>
+    {{/if}}
+    {{#if note}}<span class="chip price"><span class="value">{{ note }}</span></span>{{/if}}
+    {{#if price}}
+    <span class="chip price">
+        {{#each price}}
+        <span class="value">{{ dnd5e-numberFormat this.value notation="compact" }}</span>
+        <i class="currency {{ this.denomination }}" inert></i>
+        {{/each}}
+    </span>
+    {{/if}}
+</div>

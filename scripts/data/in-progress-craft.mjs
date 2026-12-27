@@ -116,7 +116,8 @@ export class InProgressCraft extends foundry.abstract.DataModel {
     const inProgress = new InProgressCraft({
       recipeId: craft.recipeId, targetItem: craft.targetItem, targetQuantity: craft.targetQuantity,
       remaining: craft.count, spellUuid: craft.spellUuid || "", scrollValues: craft.scrollValues ?? null,
-      activityId: foundry.utils.randomID(), totalHours: craft.totalHours, hoursPerUse: craft.hoursPerUse, progress: 0
+      activityId: foundry.utils.randomID(), totalHours: roundToMinute(craft.totalHours),
+      hoursPerUse: craft.hoursPerUse, progress: 0
     });
     const [item] = await actor.createEmbeddedDocuments("Item", [{
       name: _loc("SIMPLE_SHOP_CRAFT_5E.Craft.InProgressName", { name: craft.targetName }),
@@ -165,6 +166,7 @@ export class InProgressCraft extends foundry.abstract.DataModel {
 
     const craft = new InProgressCraft(flag);
     const assistants = assistantUuids.map(uuid => fromUuidSync(uuid));
+    if ( assistants.some(actor => !actor) ) return false;
     const eligible = assistants.every(actor => {
       if ( !recipe.checkProficiency(actor, { workshopClaimed: true }).eligible ) return false;
       return roundToMinute(hours) <= roundToMinute(craft.#remainingBudget(actor).remainingToday);
@@ -472,8 +474,7 @@ export class InProgressCraft extends foundry.abstract.DataModel {
     const fullItem = await this.#resolveTarget();
     if ( !fullItem ) return;
 
-    const itemData = fullItem.toObject();
-    delete itemData._id;
+    const itemData = game.items.fromCompendium(fullItem, { clearFolder: true });
     if ( fullItem.type !== "container" ) itemData.system.quantity = this.targetQuantity;
 
     const existing = findStack(actor, fullItem);
@@ -495,6 +496,11 @@ export class InProgressCraft extends foundry.abstract.DataModel {
       await actor.createEmbeddedDocuments("Item", toCreate, { keepId: true });
     }
     if ( this.remaining > 1 ) {
+      const share = (this.remaining - 1) / this.remaining;
+      await item.update({
+        "system.price.value": (item.system.price.value * share).toNearest(0.01),
+        "system.weight.value": (item.system.weight.value * share).toNearest(0.01)
+      });
       this.updateSource({ remaining: this.remaining - 1, progress: 0 });
       await this.#saveProgress(item);
     } else {

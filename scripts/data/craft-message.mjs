@@ -130,7 +130,7 @@ export class CraftMessageData extends foundry.abstract.DataModel {
   /* -------------------------------------------- */
 
   /**
-   * Wire the Accept/Reject buttons on a rendered craft card. GM-only.
+   * Wire the Accept/Reject buttons on a rendered craft card. Active GM only.
    * @param {ChatMessage} message  The rendered chat message.
    * @param {HTMLElement} html     Root element of the rendered message.
    */
@@ -138,7 +138,7 @@ export class CraftMessageData extends foundry.abstract.DataModel {
     const flag = message.getFlag(MODULE_ID, "craft");
     if ( !flag || (flag.status !== "pending") ) return;
 
-    if ( !game.user.isGM ) {
+    if ( !game.user.isActiveGM ) {
       html.querySelector(".card-buttons")?.remove();
       return;
     }

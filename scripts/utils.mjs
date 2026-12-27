@@ -7,6 +7,7 @@ import { isEmberActive } from "./integrations/ember.mjs";
 
 /**
  * @import Recipe from "./data/recipe-data.mjs";
+ * @import { RecipeMaterialOption } from "./_types.mjs";
  */
 
 /* -------------------------------------------- */
@@ -90,39 +91,9 @@ export function resolveTotalHours(recipe, craftCost, targetItem) {
 /* -------------------------------------------- */
 
 /**
- * Resolve an item's crafting cost — `CONFIG.DND5E.crafting.exceptions`/`.scrolls` for Potion of Healing
- * and Spell Scrolls, a copper-precise mundane-item calculation for non-magical items, otherwise
- * `item.system.getCraftCost()`.
- * @see dnd5e — ItemDataModel#getCraftCost()
- * @param {Item5e} item
- * @returns {Promise<{ days: number, gold: number }>}
- */
-async function effectiveCraftCost(item) {
-  const { scrolls, exceptions } = CONFIG.DND5E.crafting;
-  if ( exceptions[item.system.identifier] ) return exceptions[item.system.identifier];
-  if ( item.system.type?.value === "scroll" ) {
-    const level = item.system.activities?.find(a => a.type === "cast")?.spell?.level;
-    if ( (level != null) && scrolls[level] ) return scrolls[level];
-  }
-  if ( !item.system.properties?.has("mgc") || !item.system.rarity ) {
-    const { mundane } = CONFIG.DND5E.crafting;
-    const priceCP = item.system.price?.value
-      ? toCopper(item.system.price.value, item.system.price.denomination) : 0;
-    const copperPerGP = toCopper(1, "gp");
-    return {
-      days: Math.ceil((priceCP / copperPerGP) * mundane.days),
-      gold: Math.floor(priceCP * mundane.gold) / copperPerGP
-    };
-  }
-  return item.system.getCraftCost();
-}
-
-/* -------------------------------------------- */
-
-/**
  * Resolve a recipe's crafting cost: `CONFIG.DND5E.crafting.scrolls[level]` for a spell-scroll recipe,
- * otherwise `effectiveCraftCost()` on the resolved target item.
- * @param {Recipe} recipe
+ * otherwise `getCraftCost()` of the resolved target item.
+ * @param {Recipe} recipe           Recipe to resolve the cost of.
  * @param {Item5e|null} targetItem  The recipe's resolved target item, if any.
  * @returns {Promise<{ days: number, gold: number }|null>}
  */
@@ -131,7 +102,7 @@ export async function recipeCraftCost(recipe, targetItem) {
   if ( !targetItem ) return null;
   try {
     const fullItem = targetItem.uuid ? await fromUuid(targetItem.uuid) : targetItem;
-    return fullItem?.system?.getCraftCost ? await effectiveCraftCost(fullItem) : null;
+    return fullItem?.system?.getCraftCost ? await fullItem.system.getCraftCost() : null;
   } catch ( err ) {
     console.warn(`${MODULE_ID} | Failed to resolve craft cost for ${targetItem.uuid}:`, err);
     return null;
@@ -186,7 +157,7 @@ export function breakdownCopper(valueCP, { negative=false, capAt=CONFIG.DND5E.de
     remaining -= amount * cpPerUnit;
   }
   if ( !parts.length ) parts.push({ denomination: "gp", value: 0 });
-  if ( negative ) parts[0].value *= -1;
+  if ( negative && (parts[0].value > 0) ) parts[0].value *= -1;
   return parts;
 }
 
@@ -241,20 +212,6 @@ export function canAffordCP(actor, amountCP) {
 /* -------------------------------------------- */
 
 /**
- * Denominations currently available for shop pricing, in system-configured order.
- * @param {object} [options]
- * @param {boolean} [options.abbreviated]  Use short symbols (e.g. "gp") instead of full names (e.g. "Gold").
- * @returns {{ value: string, label: string }[]}
- */
-function getCurrencyOptions({ abbreviated=false }={}) {
-  return Object.entries(CONFIG.DND5E.currencies).map(([value, cfg]) => ({
-    value, label: abbreviated ? cfg.abbreviation : cfg.label
-  }));
-}
-
-/* -------------------------------------------- */
-
-/**
  * Build a single-line Value + Currency split-group fieldlist entry.
  * @param {object} options
  * @param {string} options.label
@@ -276,7 +233,9 @@ export function currencyValueField({
       { field: field.fields.value, name: valueName, value, placeholder, label },
       {
         field: field.fields.denomination, name: denominationName, value: denomination || CONFIG.DND5E.defaultCurrency,
-        label: _loc("DND5E.Currency"), options: getCurrencyOptions({ abbreviated: true }), blank: false
+        label: _loc("DND5E.Currency"), blank: false,
+        options: Object.entries(CONFIG.DND5E.currencies)
+          .map(([value, { abbreviation }]) => ({ value, label: abbreviation }))
       }
     ]
   };
@@ -295,18 +254,14 @@ export function goldPoolCurrencies() {
 /* -------------------------------------------- */
 
 /**
- * Convert a value in a given denomination to a whole number of copper pieces, rounded down after removing
- * floating-point error. A value above zero never rounds down below 1 cp.
- * Uses the system's `roundCurrency` if it is available.
+ * Convert a value in a given denomination to copper pieces, which may include a fraction.
  * @param {number} value
  * @param {string} [denomination="gp"]
  * @returns {number}
  */
 export function toCopper(value, denomination="gp") {
-  const cpPerUnit = CONFIG.DND5E.currencies.cp.conversion / (CONFIG.DND5E.currencies[denomination]?.conversion ?? 1);
-  const copper = Number((value * cpPerUnit).toFixed(6));
-  const rounded = Math.floor(game.dnd5e.utils.roundCurrency?.(copper, "cp") ?? copper);
-  return ((copper > 0) && !rounded) ? 1 : rounded;
+  const { value: copper } = game.dnd5e.utils.convertCurrency(value, denomination, { to: "cp" });
+  return Number(copper.toFixed(6));
 }
 
 /* -------------------------------------------- */
@@ -318,9 +273,7 @@ export function toCopper(value, denomination="gp") {
  * @returns {boolean}
  */
 function isManualRecoveryActive() {
-  if ( !game.settings.settings.has("dnd5e.calendarConfig") ) return true;
   const cfg = game.settings.get("dnd5e", "calendarConfig");
-  if ( !("dailyRecovery" in cfg) ) return true;
   return !cfg.enabled || cfg.manualRecovery;
 }
 
@@ -376,6 +329,20 @@ export function selectableActors({ includeParty=false }={}) {
   const partySelectable = party && (isGM
     || (game.user.character && party.system.playerCharacters.includes(game.user.character) && party.isOwner));
   return { characters, party: partySelectable ? party : null };
+}
+
+/* -------------------------------------------- */
+
+/**
+ * Determine the actor acting by default: the character assigned to the current user if it is selectable, otherwise the
+ * first selectable character by name. A GM acts as no actor by default.
+ * @param {Actor5e[]} actors  Actors selectable by the current user, as returned by {@link selectableActors}.
+ * @returns {Actor5e|null}
+ */
+export function defaultActor(actors) {
+  if ( game.user.isGM ) return null;
+  return actors.find(a => a === game.user.character)
+    ?? actors.toSorted((a, b) => a.name.localeCompare(b.name))[0] ?? null;
 }
 
 /* -------------------------------------------- */
@@ -468,9 +435,12 @@ export async function preloadHandlebarsTemplates() {
     "modules/simple-shop-craft-5e/templates/shared/currency-inputs.hbs",
     "modules/simple-shop-craft-5e/templates/shared/fieldlist.hbs",
     "modules/simple-shop-craft-5e/templates/shared/item-table.hbs",
+    "modules/simple-shop-craft-5e/templates/shared/material-name.hbs",
+    "modules/simple-shop-craft-5e/templates/shared/material-tile.hbs",
     "modules/simple-shop-craft-5e/templates/shared/rich-tooltip.hbs",
-    "modules/simple-shop-craft-5e/templates/shared/material-row.hbs",
+    "modules/simple-shop-craft-5e/templates/shared/stepper.hbs",
     "modules/simple-shop-craft-5e/templates/shared/type-filter.hbs",
+    "modules/simple-shop-craft-5e/templates/craft/recipe-sheet/material-card.hbs",
     "modules/simple-shop-craft-5e/templates/shop-manager/recipe-row.hbs",
     "modules/simple-shop-craft-5e/templates/shop-manager/shop-row.hbs",
     "modules/simple-shop-craft-5e/templates/shops/shop-sheet/buy-row.hbs",
@@ -506,6 +476,18 @@ export function isDefaultIdentifier(item) {
  */
 export function itemRarity(item) {
   return Array.from(item.system?.rarities ?? [])[0] ?? item.system?.rarity ?? "";
+}
+
+/* -------------------------------------------- */
+
+/**
+ * Get the localized name of a rarity.
+ * @param {string} rarity  Rarity key, or `""` for mundane items.
+ * @returns {string}
+ */
+export function rarityLabel(rarity) {
+  return rarity ? (CONFIG.DND5E.itemRarity[rarity]?.capitalize() ?? rarity)
+    : _loc("SIMPLE_SHOP_CRAFT_5E.ShopEditor.GenerateItemMundane");
 }
 
 /* -------------------------------------------- */
@@ -555,16 +537,12 @@ export function findStack(actor, item) {
 /* -------------------------------------------- */
 
 /**
- * Stable key identifying the item of an entry — its matching identifier, otherwise its `uuid`, or a composite
- * of the type/subtype criteria for criteria-based entries.
- * @param {{ identifier?: string, uuid?: string, criteria?: object }} entry  The entry to identify.
- * @param {Item5e|object|null} [item]                                         The item the entry resolves to.
+ * Stable key identifying the item of an entry — its matching identifier, otherwise its `uuid`.
+ * @param {{ identifier?: string, uuid?: string }} entry  The entry to identify.
+ * @param {Item5e|object|null} [item]                     The item the entry resolves to.
  * @returns {string}
  */
 export function itemRefKey(entry, item) {
-  if ( entry.criteria?.type ) {
-    return `criteria:${entry.criteria.type}:${entry.criteria.subtype || ""}`;
-  }
   return matchIdentifier(entry, item) || entry.uuid;
 }
 
@@ -738,7 +716,7 @@ export async function resolveBundleSizes(items) {
 /**
  * Bulk version of `fromUuid` that performs only a single fetch per compendium.
  * Documents already cached by their compendium are not fetched again. Uses the system's version for the remaining
- * ones if it is available. Documents outside a compendium are not retrieved.
+ * ones. Documents outside a compendium are not retrieved.
  * @param {string[]} uuids                    UUIDs of documents to retrieve.
  * @returns {Promise<Map<string, Document>>}  Documents mapped to the provided UUID.
  */
@@ -756,16 +734,7 @@ export async function bulkFromUuid(uuids) {
   }
   if ( !missing.length ) return documents;
 
-  let fetched;
-  if ( game.dnd5e.utils.bulkFromUuid ) {
-    fetched = await game.dnd5e.utils.bulkFromUuid(missing.map(({ source }) => source));
-  } else {
-    const fetches = Array.from(Map.groupBy(missing, ({ collection }) => collection), ([collection, group]) => {
-      return collection.getDocuments({ _id__in: group.map(({ id }) => id) });
-    });
-    const sources = new Map(missing.map(({ source, uuid }) => [uuid, source]));
-    fetched = new Map((await Promise.all(fetches)).flat().map(document => [sources.get(document.uuid), document]));
-  }
+  const fetched = await game.dnd5e.utils.bulkFromUuid(missing.map(({ source }) => source));
   for ( const [source, document] of fetched ) documents.set(source, document);
   return documents;
 }
@@ -778,9 +747,21 @@ export async function bulkFromUuid(uuids) {
  * `identifier` lookup. The passed entries of the latter are given the `uuid` of their item, without changing their
  * source data.
  * @param {{ identifier?: string, uuid?: string }[]} entries
+ * @param {object} [options]
+ * @param {boolean} [options.inventoryOnly=false]  Leave out, and warn about, entries whose item cannot be part of
+ *   an inventory.
  * @returns {Promise<{ entry: object, item: object|null }[]>}
  */
-export async function resolveEntries(entries) {
+export async function resolveEntries(entries, { inventoryOnly=false }={}) {
+  if ( inventoryOnly ) {
+    return (await resolveEntries(entries)).filter(({ entry, item }) => {
+      if ( CONFIG.Item.dataModels[item?.type]?.inventorySection ) return true;
+      ui.notifications.warn("WARNING.ObjectDoesNotExist", {
+        format: { name: _loc("DOCUMENT.Item"), identifier: entry.uuid || entry.identifier }
+      });
+      return false;
+    });
+  }
   const resolved = await fetchEntries(entries);
   const missing = resolved.filter(({ entry, item }) => !item && entry.identifier).map(({ entry }) => entry);
   if ( !missing.length ) return resolved;
@@ -881,6 +862,19 @@ export function resolveUnitPrice(item, { fallback=true, bundleSize=resolveBundle
   if ( value ) return { value: value / bundleSize, denomination };
   const price = fallback ? resolveItemPrice(item) : null;
   return price?.value ? price : null;
+}
+
+/* -------------------------------------------- */
+
+/**
+ * Resolve the value credited per unit of a material option: its own value, otherwise the price of its item.
+ * @param {RecipeMaterialOption} entry  Option of a material.
+ * @param {Item5e|object|null} item     The item the option resolves to.
+ * @returns {{ value: number, denomination: string }|null}
+ */
+export function resolveMaterialPrice(entry, item) {
+  if ( entry.value?.value != null ) return entry.value;
+  return (!entry.criteria?.type && item) ? resolveUnitPrice(item) : null;
 }
 
 /* -------------------------------------------- */
@@ -1033,7 +1027,7 @@ function applyItemFilters(rgx, typeFilter, content) {
 export function applyItemSort(sortType, content) {
   for ( const list of content.querySelectorAll(".item-list") ) {
     const rows = Array.from(list.children);
-    if ( sortType === "name" ) rows.sort((a, b) => a.dataset.name.localeCompare(b.dataset.name));
+    if ( sortType === "name" ) rows.sort((a, b) => a.dataset.name.localeCompare(b.dataset.name, game.i18n.lang));
     else rows.sort((a, b) => Number(a.dataset[sortType]) - Number(b.dataset[sortType]));
     rows.forEach(row => list.append(row));
   }
@@ -1127,20 +1121,6 @@ export function applyDropArea(element, onDrop) {
 /* -------------------------------------------- */
 
 /**
- * Build the markup for a loading tooltip section, displayed as a spinner while a document's rich
- * tooltip content is fetched.
- * @see dnd5e — utils#loadingTooltip()
- * @param {string} uuid  UUID of the document whose rich tooltip should be displayed.
- * @returns {string}
- */
-function loadingTooltip(uuid) {
-  if ( game.dnd5e.utils.loadingTooltip ) return game.dnd5e.utils.loadingTooltip({ uuid });
-  return `<section class="loading" data-uuid="${uuid}"><i class="fas fa-spinner fa-spin-pulse" inert></i></section>`;
-}
-
-/* -------------------------------------------- */
-
-/**
  * Wire an element's loading-tooltip dataset attributes, keyed by its `data-uuid`. No-op if the element
  * has no `data-uuid`.
  * @param {HTMLElement} el
@@ -1148,10 +1128,8 @@ function loadingTooltip(uuid) {
 export function applyLoadingTooltip(el) {
   const uuid = el.dataset.uuid;
   if ( !uuid ) return;
-  el.dataset.tooltipHtml = loadingTooltip(uuid);
-  el.dataset.tooltipClass = game.dnd5e.utils.loadingTooltip
-    ? "dnd5e2 dnd5e-tooltip item-tooltip"
-    : "dnd5e2 dnd5e-tooltip item-tooltip themed theme-light";
+  el.dataset.tooltipHtml = game.dnd5e.utils.loadingTooltip({ uuid });
+  el.dataset.tooltipClass = "dnd5e2 dnd5e-tooltip item-tooltip document-tooltip";
   el.dataset.tooltipDirection ??= "LEFT";
 }
 
@@ -1182,6 +1160,31 @@ export async function applyRichTooltip(el, data) {
 }
 
 /* -------------------------------------------- */
+
+/**
+ * Wire the rich tooltip of an item onto an element, showing the name, icon and price that differ from the item's own.
+ * Without any, an element with a `data-uuid` keeps its loading tooltip.
+ * @param {HTMLElement} el                                                  Element to wire the tooltip onto.
+ * @param {Item5e|object} item                                              Item the tooltip shows.
+ * @param {object} [overrides]
+ * @param {string} [overrides.name]                                         Name shown instead of the item's own.
+ * @param {string} [overrides.img]                                          Icon shown instead of the item's own.
+ * @param {{ value: number, denomination: string }|null} [overrides.price]  Price shown instead of the item's own.
+ */
+export async function applyItemTooltip(el, item, { name, img, price }={}) {
+  if ( typeof item.richTooltip !== "function" ) return;
+  const changes = { ...(name && { name }), ...(img && { img }), ...(price && { system: { price } }) };
+  const changed = !foundry.utils.isEmpty(changes);
+  if ( !changed && el.dataset.uuid ) return;
+  const source = (typeof item.clone === "function") ? item : await fromUuid(item.uuid);
+  const result = await (changed ? source?.clone(changes) : source)?.richTooltip();
+  if ( !result ) return;
+  el.dataset.tooltipHtml = result.content;
+  el.dataset.tooltipClass = result.classes.join(" ");
+  el.dataset.tooltipDirection ??= "LEFT";
+}
+
+/* -------------------------------------------- */
 /*  Time                                        */
 /* -------------------------------------------- */
 
@@ -1190,6 +1193,6 @@ export async function applyRichTooltip(el, data) {
  * @returns {number}
  */
 export function secondsPerDay() {
-  const days = game.time.calendar?.days ?? {};
-  return (days.hoursPerDay ?? 24) * (days.minutesPerHour ?? 60) * (days.secondsPerMinute ?? 60);
+  const { hoursPerDay, minutesPerHour, secondsPerMinute } = game.time.calendar.days;
+  return hoursPerDay * minutesPerHour * secondsPerMinute;
 }
