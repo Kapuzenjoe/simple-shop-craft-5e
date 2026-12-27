@@ -169,7 +169,8 @@ Every purchase and sale the GM accepts is written to the log.
   is negative when the shop paid the character. The search field narrows the list.
 - **Sharing.** Export a shop's log to JSON and import it into a shop's log, in this or another world.
   Entries the log already holds are skipped.
-- **Clearing.** Clear Log deletes the entries shown in the window. Deleting a shop deletes its log too.
+- **Clearing.** Clear Log deletes the whole log of the shop, or of all shops when the log is opened from the
+  module settings, whatever the search shows. Deleting a shop deletes its log too.
 - **Limit.** Once the log is full, the oldest entries drop out. Logging is on by default, and it and the
   limit are set in the module settings.
 
@@ -216,12 +217,12 @@ shows which modifiers applied.
 
 The GM can grant single players their own deal, and players can try to haggle the price down.
 
-- **Player discounts.** Drop an actor into the Players dialog and give it its own Buy and Sell modifier. It
-  adds to the shop's modifier.
-- **Haggling.** The player picks Buy or Sell as the transaction, then rolls one of the skills the shop allows,
-  by default the Charisma skills, against a DC equal to the shopkeeper's Intelligence score, minimum 15. The
-  allowed skills and a fixed DC are set per shop in the Prices tab of the Vendor Settings. A Friendly
-  shopkeeper grants Advantage, a Hostile one Disadvantage.
+- **Player discounts.** The GM opens the Players dialog with its button under Player in the shop sheet, drops an
+  actor into it, and gives it its own Buy and Sell modifier. It adds to the shop's modifier.
+- **Haggling.** With the Haggle button under Player, the player picks Buy or Sell as the transaction, then rolls
+  one of the skills the shop allows, by default the Charisma skills, against a DC equal to the shopkeeper's
+  Intelligence score, minimum 15. The allowed skills and a fixed DC are set per shop in the Prices tab of the
+  Vendor Settings. A Friendly shopkeeper grants Advantage, a Hostile one Disadvantage.
 - **Result.** On a success, a tray appears under the roll for the GM only. It offers a discount (Buy) or a
   bonus (Sell) of 5, 10, 15, 20, or 25 percent, with 10 preselected. Apply sets the player's modifier for
   that side at this shop and replaces the one it had, Reject leaves it alone. The modifier stays until the
@@ -323,13 +324,19 @@ name of a target item or material opens it.
 
 <table>
   <tr>
-    <td width="40%">
-      <strong>Recipe editor</strong><br>
-      <img src="docs/example_new_recipe.png" alt="Recipe editor with target item, material rule, tool and skill proficiencies, and proficiency mode">
+    <td width="50%">
+      <strong>Recipe editor: Recipe</strong><br>
+      <img src="docs/example_new_recipe_1.png" alt="Recipe tab of the recipe editor with target item, tool and skill proficiencies, duration, and unlock">
     </td>
-    <td width="60%">
+    <td width="50%">
+      <strong>Recipe editor: Materials</strong><br>
+      <img src="docs/example_new_recipe_2.png" alt="Materials tab of the recipe editor with the material value and the material cards">
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
       <strong>Recipe list</strong><br>
-      <img src="docs/example_craft_recipe_list.png" alt="Craft tab listing recipes grouped by item type">
+      <img src="docs/example_craft_recipe_list.png" alt="Craft tab listing recipes grouped by item type" width="100%">
     </td>
   </tr>
 </table>
@@ -389,8 +396,8 @@ Three menus and two settings in the module settings hold world-wide options.
   per item type, as a number or dice formula, that every new shop starts with.
 - **Configure Homebrew.** Max Hours per Workday for crafting, 8 by default, Crafting Assistants on or off,
   Maximum Assistants, and the Calendar Mode.
-- **Calendar Mode.** Restock days, haggling cooldowns, and crafting sessions can follow Foundry's world
-  calendar. Calendar Mode turns on by itself when a world clearly keeps its calendar in use: Calendaria or
+- **Calendar Mode.** Restock days and crafting sessions can follow Foundry's world calendar. Calendar Mode
+  turns on by itself when a world clearly keeps its calendar in use: Calendaria or
   Ember is active, or dnd5e's Daily Recovery Mode is set to Calendar Recovery. Set it to Always On or Always
   Off to decide by hand.
 - **Transaction Log.** Opens the log of all shops. Log Transactions turns logging on or off, and Maximum Log

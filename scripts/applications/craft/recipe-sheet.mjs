@@ -521,14 +521,13 @@ function skillOptions() {
 /* -------------------------------------------- */
 
 /**
- * Build the tool proficiency select options: Artisan's Tools plus the Herbalism Kit and Poisoner's Kit,
- * the two specialty kits with a defined crafting role (Potions, poisons).
+ * Build the tool proficiency select options: Artisan's Tools and the specialty kits that can craft items.
  * @returns {Promise<{ value: string, label: string }[]>}
  */
 async function toolOptions() {
   const categories = await game.dnd5e.documents.Trait.categories("tool");
   const artisanTools = categories.art?.children ?? {};
-  const specialtyKits = { herb: categories.herb, pois: categories.pois };
+  const specialtyKits = { disg: categories.disg, herb: categories.herb, pois: categories.pois };
   return Object.entries({ ...artisanTools, ...specialtyKits })
     .filter(([, data]) => data)
     .map(([value, { label }]) => ({ value, label }))

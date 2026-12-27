@@ -24,6 +24,16 @@ export default class ItemConfig extends BaseShopConfig {
   /* -------------------------------------------- */
 
   /** @inheritDoc */
+  _configureRenderOptions(options) {
+    super._configureRenderOptions(options);
+    if ( this.element?.querySelector("prose-mirror")?.isDirty() ) {
+      options.parts = options.parts.filter(p => p !== "description");
+    }
+  }
+
+  /* -------------------------------------------- */
+
+  /** @inheritDoc */
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
     const { shop, selectedActorUuid } = this.shopSheet;
@@ -86,7 +96,7 @@ export default class ItemConfig extends BaseShopConfig {
    */
   _getEntryUpdate(data, entry) {
     const restockMode = data.restockMode ?? "normal";
-    const max = (restockMode === "normal") ? (data.max || null) : (entry.stock.max ?? null);
+    const max = ("max" in data) ? (data.max || null) : (entry.stock.max ?? null);
     return {
       price: { value: data.value ?? null, denomination: data.denomination },
       bundleSize: data.bundleSize ?? null,
@@ -115,7 +125,9 @@ export default class ItemConfig extends BaseShopConfig {
       if ( i._id !== this.entryKey ) return i.toObject();
       const obj = { ...i.toObject(), ...this._getEntryUpdate(data, i) };
       if ( (obj.restockMode !== "unlimited") && (obj.stock.current === null) ) {
-        obj.stock.current = obj.stock.max ? await Shop.rollStock(obj.stock.max) : 1;
+        const item = (await ShopItemEntry.resolveMany([i]))[0]?.item;
+        const max = obj.stock.max ?? (item ? Shop.defaultStockMax(item, this.shopSheet.shop.stockDefaults) : null);
+        obj.stock.current = max ? await Shop.rollStock(max) : 1;
       }
       return obj;
     }));

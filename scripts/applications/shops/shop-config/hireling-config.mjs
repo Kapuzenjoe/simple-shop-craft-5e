@@ -19,6 +19,7 @@ export default class HirelingConfig extends ItemConfig {
   /** @override */
   static PARTS = {
     content: { template: "modules/simple-shop-craft-5e/templates/shops/shop-config/hireling-config/content.hbs" },
+    description: { template: "modules/simple-shop-craft-5e/templates/shops/shop-config/description.hbs" },
     ...ItemConfig.PARTS
   };
 

@@ -402,6 +402,9 @@ export default class ShopSheet extends Application5e {
   /** @inheritDoc */
   _configureRenderOptions(options) {
     super._configureRenderOptions(options);
+    if ( this.element?.querySelector("prose-mirror")?.open ) {
+      options.parts = options.parts.filter(p => p !== "description");
+    }
     options.window ??= {};
     options.window.title ||= this.title;
     options.window.subtitle = this.subtitle;
@@ -1030,8 +1033,7 @@ export default class ShopSheet extends Application5e {
   static async #adjustCartQuantity(event, target) {
     const key = target.dataset.key;
     const row = this.#findRow(key);
-    const max = row?.suppressed
-      ? 0 : (this.shop.items.find(i => i._id === key)?.stock.current ?? Infinity);
+    const max = row?.suppressed ? 0 : (row?.stockCurrent ?? Infinity);
     const delta = Number(target.dataset.delta);
     const next = Math.clamp((this.cart.get(key) ?? 0) + delta, 0, max);
     if ( next === 0 ) this.cart.delete(key);

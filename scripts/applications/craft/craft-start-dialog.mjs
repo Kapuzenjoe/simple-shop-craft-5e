@@ -612,7 +612,7 @@ function buildMaterialCards(state) {
       };
     });
     const lead = card.options.find(o => o.met)
-      ?? card.options.reduce((a, b) => ((b.suppliedUnits ?? 0) > (a.suppliedUnits ?? 0)) ? b : a);
+      ?? card.options.filter(o => !o.option.currency).reduce((a, b) => (b.suppliedUnits > a.suppliedUnits) ? b : a);
     const label = lead.option.currency ? null : `${lead.suppliedUnits}/${lead.quantity}`;
     return {
       lanes, inventory: lanes.some(l => l.stacks.length || l.note),

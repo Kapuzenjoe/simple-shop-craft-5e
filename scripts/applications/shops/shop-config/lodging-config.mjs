@@ -19,6 +19,7 @@ export default class LodgingConfig extends ItemConfig {
   /** @override */
   static PARTS = {
     content: { template: "modules/simple-shop-craft-5e/templates/shops/shop-config/lodging-config/content.hbs" },
+    description: { template: "modules/simple-shop-craft-5e/templates/shops/shop-config/description.hbs" },
     ...ItemConfig.PARTS
   };
 

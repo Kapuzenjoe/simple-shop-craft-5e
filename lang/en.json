@@ -222,8 +222,8 @@
           "Hint": "Set the Sell Modifier a newly created shop starts with. Negative values lower item prices, positive values raise them."
         },
         "GoldPool": {
-          "Name": "Default Gold Pool",
-          "Hint": "Set the starting Gold Pool amount (in gp) a newly created shop begins with."
+          "Name": "Default Restock Amount",
+          "Hint": "Set the Restock Amount (in gp) a newly created shop starts with."
         },
         "StockMagicRule": {
           "Name": "Magical Items",
@@ -243,7 +243,7 @@
         },
         "CalendarMode": {
           "Name": "Calendar Mode",
-          "Hint": "Whether shop restock, haggling resets, and crafting progress follow calendar time passage or need manual handling. Default: automatic, active when Calendaria, Ember, or dnd5e's own \"Daily Recovery Mode\" is set to Calendar Recovery.",
+          "Hint": "Whether shop restock and crafting progress follow calendar time passage or need manual handling. Default: automatic, active when Calendaria, Ember, or dnd5e's own \"Daily Recovery Mode\" is set to Calendar Recovery.",
           "Default": "Default (Auto-Detect)",
           "On": "Always On",
           "Off": "Always Off"

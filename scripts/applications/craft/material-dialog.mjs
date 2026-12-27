@@ -223,7 +223,7 @@ export default class MaterialDialog extends Application5e {
   /* -------------------------------------------- */
 
   /**
-   * Open the dialog to edit an option. An open dialog is brought to the front.
+   * Open the dialog to edit an option, closing the one open before.
    * @param {RecipeMaterialOption} option       Option to edit.
    * @param {object} config
    * @param {string} config.title               Title of the dialog.
@@ -231,7 +231,7 @@ export default class MaterialDialog extends Application5e {
    * @returns {Promise<void>}
    */
   async #configureOption(option, { title, item=null }) {
-    if ( this.#optionDialog?.rendered ) return this.#optionDialog.bringToFront();
+    await this.#optionDialog?.close();
     this.#collect();
     this.#optionDialog = new MaterialOptionDialog({
       option, window: { title }, ignoreCraftValue: Recipe.get(this.options.recipeId).ignoreCraftValue,

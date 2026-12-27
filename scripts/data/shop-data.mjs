@@ -668,6 +668,9 @@ export class Shop extends SettingCollectionMixin(foundry.abstract.DataModel, SET
 
     if ( itemsToCreate.length ) await actor.createEmbeddedDocuments("Item", itemsToCreate, { keepId: true });
     if ( itemUpdates.length ) await actor.updateEmbeddedDocuments("Item", itemUpdates);
+    for ( const item of itemsToDelete.map(id => actor.items.get(id)).filter(i => i.type === "container") ) {
+      await game.dnd5e.applications.Award.awardCurrency({ ...item.system.currency }, [actor], { origin: item });
+    }
     if ( itemsToDelete.length ) await actor.deleteEmbeddedDocuments("Item", itemsToDelete);
 
     await Shop.update(shop._id, freshShop => {

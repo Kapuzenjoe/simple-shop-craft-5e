@@ -25,6 +25,9 @@ This update focuses on clearer crafting, simpler material management and a more 
 - Fixed a consumable dragged from a compendium creating a second stack next to the same one bought in a shop or crafted.
 - Fixed the shop window not updating when the chosen character's items or money change.
 - Fixed the shopping cart staying open after closing the shop.
+- Fixed unsaved text in the description editors of shops, lodgings and hirelings being lost when their window refreshed.
+- Fixed selling a container destroying the coins inside it.
+- Fixed the in-progress item of a batch craft keeping the weight and price of all runs after finishing one.
 - Reworked the materials of a recipe:
   - Added a quantity, a crafting value, an icon and a name for every option of a material, and limiting a material rule to one or more rarities.
   - Added editing a material from the menu of its card, in one dialog for its items, rules and currency.
